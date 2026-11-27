@@ -45,8 +45,15 @@ margin-voice/
 
 ## Build & Run
 
+### macOS App
 ```bash
 swift build
 swift test
 swift run MarginVoice
+```
+
+### iOS App (iPhone & iPad)
+Open `MarginVoice.xcodeproj` in Xcode, select the **MarginVoiceiOS** scheme, choose an iOS Simulator or your iPhone/iPad, and press Run (`Cmd+R`). Or build from the terminal:
+```bash
+xcodebuild -project MarginVoice.xcodeproj -scheme MarginVoiceiOS -destination 'generic/platform=iOS Simulator' build
 ```

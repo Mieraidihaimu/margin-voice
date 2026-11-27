@@ -4,7 +4,8 @@ import PackageDescription
 let package = Package(
     name: "MarginVoice",
     platforms: [
-        .macOS(.v14)
+        .macOS(.v14),
+        .iOS(.v17)
     ],
     products: [
         .library(

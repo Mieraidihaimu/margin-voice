@@ -1,3 +1,4 @@
+#if os(macOS)
 import Carbon
 import Foundation
 
@@ -155,3 +156,4 @@ public final class HotkeyMonitor: @unchecked Sendable {
         return monitor.handleCarbonEvent(event)
     }
 }
+#endif

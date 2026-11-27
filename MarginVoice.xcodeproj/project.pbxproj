@@ -1,0 +1,282 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 56;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		A10000010000000000000001 /* MarginVoiceiOSApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000010000000000000001 /* MarginVoiceiOSApp.swift */; };
+		A10000020000000000000001 /* IOSAppState.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000020000000000000001 /* IOSAppState.swift */; };
+		A10000030000000000000001 /* IOSReaderView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000030000000000000001 /* IOSReaderView.swift */; };
+		A10000040000000000000001 /* IOSVoiceBar.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000040000000000000001 /* IOSVoiceBar.swift */; };
+		A10000050000000000000001 /* IOSMarginaliaSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000050000000000000001 /* IOSMarginaliaSheet.swift */; };
+		A10000060000000000000001 /* IOSLibraryAndSheets.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000060000000000000001 /* IOSLibraryAndSheets.swift */; };
+		A10000100000000000000001 /* MarginVoiceCore in Frameworks */ = {isa = PBXBuildFile; productRef = A60000010000000000000001 /* MarginVoiceCore */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXFileReference section */
+		A20000010000000000000001 /* MarginVoiceiOSApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MarginVoiceiOSApp.swift; sourceTree = "<group>"; };
+		A20000020000000000000001 /* IOSAppState.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IOSAppState.swift; sourceTree = "<group>"; };
+		A20000030000000000000001 /* IOSReaderView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IOSReaderView.swift; sourceTree = "<group>"; };
+		A20000040000000000000001 /* IOSVoiceBar.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IOSVoiceBar.swift; sourceTree = "<group>"; };
+		A20000050000000000000001 /* IOSMarginaliaSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IOSMarginaliaSheet.swift; sourceTree = "<group>"; };
+		A20000060000000000000001 /* IOSLibraryAndSheets.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IOSLibraryAndSheets.swift; sourceTree = "<group>"; };
+		A20000070000000000000001 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		A20000990000000000000001 /* MarginVoiceiOS.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = MarginVoiceiOS.app; sourceTree = BUILT_PRODUCTS_DIR; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		A30000010000000000000001 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A10000100000000000000001 /* MarginVoiceCore in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		A40000010000000000000001 = {
+			isa = PBXGroup;
+			children = (
+				A40000020000000000000001 /* MarginVoiceiOS */,
+				A40000030000000000000001 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		A40000020000000000000001 /* MarginVoiceiOS */ = {
+			isa = PBXGroup;
+			children = (
+				A20000010000000000000001 /* MarginVoiceiOSApp.swift */,
+				A20000020000000000000001 /* IOSAppState.swift */,
+				A20000030000000000000001 /* IOSReaderView.swift */,
+				A20000040000000000000001 /* IOSVoiceBar.swift */,
+				A20000050000000000000001 /* IOSMarginaliaSheet.swift */,
+				A20000060000000000000001 /* IOSLibraryAndSheets.swift */,
+				A20000070000000000000001 /* Info.plist */,
+			);
+			path = iOS/MarginVoiceiOS;
+			sourceTree = "<group>";
+		};
+		A40000030000000000000001 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				A20000990000000000000001 /* MarginVoiceiOS.app */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		A50000010000000000000001 /* MarginVoiceiOS */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = A70000030000000000000001 /* Build configuration list for PBXNativeTarget "MarginVoiceiOS" */;
+			buildPhases = (
+				A51000010000000000000001 /* Sources */,
+				A30000010000000000000001 /* Frameworks */,
+				A52000010000000000000001 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = MarginVoiceiOS;
+			packageProductDependencies = (
+				A60000010000000000000001 /* MarginVoiceCore */,
+			);
+			productName = MarginVoiceiOS;
+			productReference = A20000990000000000000001 /* MarginVoiceiOS.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		A80000010000000000000001 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastSwiftUpdateCheck = 1600;
+				LastUpgradeCheck = 1600;
+				TargetAttributes = {
+					A50000010000000000000001 = {
+						CreatedOnToolsVersion = 16.0;
+					};
+				};
+			};
+			buildConfigurationList = A70000010000000000000001 /* Build configuration list for PBXProject "MarginVoice" */;
+			compatibilityVersion = "Xcode 14.0";
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+				Base,
+			);
+			mainGroup = A40000010000000000000001;
+			packageReferences = (
+				A90000010000000000000001 /* XCLocalSwiftPackageReference "." */,
+			);
+			productRefGroup = A40000030000000000000001 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				A50000010000000000000001 /* MarginVoiceiOS */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		A52000010000000000000001 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		A51000010000000000000001 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A10000010000000000000001 /* MarginVoiceiOSApp.swift in Sources */,
+				A10000020000000000000001 /* IOSAppState.swift in Sources */,
+				A10000030000000000000001 /* IOSReaderView.swift in Sources */,
+				A10000040000000000000001 /* IOSVoiceBar.swift in Sources */,
+				A10000050000000000000001 /* IOSMarginaliaSheet.swift in Sources */,
+				A10000060000000000000001 /* IOSLibraryAndSheets.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin XCBuildConfiguration section */
+		A71000010000000000000001 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				GCC_NO_COMMON_BLOCKS = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				ONLY_ACTIVE_ARCH = YES;
+				SDKROOT = iphoneos;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+		A71000020000000000000001 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				GCC_NO_COMMON_BLOCKS = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				ONLY_ACTIVE_ARCH = NO;
+				SDKROOT = iphoneos;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_VERSION = 5.0;
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+		A71000030000000000000001 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = iOS/MarginVoiceiOS/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.marginvoice.ios;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		A71000040000000000000001 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = iOS/MarginVoiceiOS/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.marginvoice.ios;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		A70000010000000000000001 /* Build configuration list for PBXProject "MarginVoice" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A71000010000000000000001 /* Debug */,
+				A71000020000000000000001 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		A70000030000000000000001 /* Build configuration list for PBXNativeTarget "MarginVoiceiOS" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A71000030000000000000001 /* Debug */,
+				A71000040000000000000001 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+
+/* Begin XCLocalSwiftPackageReference section */
+		A90000010000000000000001 /* XCLocalSwiftPackageReference "." */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = ".";
+		};
+/* End XCLocalSwiftPackageReference section */
+
+/* Begin XCSwiftPackagePackageDependency section */
+		A60000010000000000000001 /* MarginVoiceCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = A90000010000000000000001 /* XCLocalSwiftPackageReference "." */;
+			productName = MarginVoiceCore;
+		};
+/* End XCSwiftPackagePackageDependency section */
+
+	};
+	rootObject = A80000010000000000000001 /* Project object */;
+}

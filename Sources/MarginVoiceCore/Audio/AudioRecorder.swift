@@ -77,6 +77,8 @@ public final class AudioRecorder: @unchecked Sendable {
         levelHandler = onLevelUpdate
         lock.unlock()
 
+        try configureAudioSessionForRecording()
+
         let inputNode = engine.inputNode
         let inputFormat = inputNode.outputFormat(forBus: 0)
         guard inputFormat.sampleRate > 0, inputFormat.channelCount > 0 else {
@@ -212,6 +214,32 @@ public final class AudioRecorder: @unchecked Sendable {
         lock.unlock()
 
         handler?(normalizedLevel)
+    }
+
+    private func resetStateIfNeeded() {
+        engine.inputNode.removeTap(onBus: 0)
+        engine.stop()
+        engine.reset()
+    }
+
+    private func configureAudioSessionForRecording() throws {
+        #if os(iOS)
+        let session = AVAudioSession.sharedInstance()
+        try session.setCategory(
+            .playAndRecord,
+            mode: .measurement,
+            options: [.defaultToSpeaker, .allowBluetooth]
+        )
+        try session.setActive(true)
+        #endif
+    }
+
+    public static func configureAudioSessionForPlayback() throws {
+        #if os(iOS)
+        let session = AVAudioSession.sharedInstance()
+        try session.setCategory(.playback, mode: .default)
+        try session.setActive(true)
+        #endif
     }
 
     public static func writeWAV(samples: [Float], sampleRate: Double, to url: URL) throws {
