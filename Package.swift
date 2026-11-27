@@ -1,0 +1,56 @@
+// swift-tools-version: 6.0
+import PackageDescription
+
+let package = Package(
+    name: "MarginVoice",
+    platforms: [
+        .macOS(.v14)
+    ],
+    products: [
+        .library(
+            name: "MarginVoiceCore",
+            targets: ["MarginVoiceCore"]
+        ),
+        .executable(
+            name: "MarginVoice",
+            targets: ["MarginVoice"]
+        )
+    ],
+    dependencies: [
+        .package(url: "https://github.com/argmaxinc/argmax-oss-swift.git", from: "1.0.0"),
+        .package(url: "https://github.com/groue/GRDB.swift.git", from: "7.0.0")
+    ],
+    targets: [
+        .target(
+            name: "MarginVoiceCore",
+            dependencies: [
+                .product(name: "WhisperKit", package: "argmax-oss-swift"),
+                .product(name: "GRDB", package: "GRDB.swift")
+            ],
+            path: "Sources/MarginVoiceCore",
+            swiftSettings: [
+                .swiftLanguageMode(.v5)
+            ]
+        ),
+        .executableTarget(
+            name: "MarginVoice",
+            dependencies: [
+                "MarginVoiceCore"
+            ],
+            path: "Sources/MarginVoice",
+            swiftSettings: [
+                .swiftLanguageMode(.v5)
+            ]
+        ),
+        .testTarget(
+            name: "MarginVoiceCoreTests",
+            dependencies: [
+                "MarginVoiceCore"
+            ],
+            path: "Tests/MarginVoiceCoreTests",
+            swiftSettings: [
+                .swiftLanguageMode(.v5)
+            ]
+        )
+    ]
+)
