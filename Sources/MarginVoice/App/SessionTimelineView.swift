@@ -250,10 +250,19 @@ struct SessionTimelineView: View {
                         Text("Intensity: \(pre) → \(post) (\(delta <= 0 ? "\(delta)" : "+\(delta)"))")
                             .font(.caption.weight(.medium))
                             .foregroundStyle(delta < 0 ? Color.teal : Color.secondary)
-                    } else if let pre = detail.session.intensityPre {
-                        Text("Start Intensity: \(pre)/10")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
+                    } else {
+                        Menu {
+                            ForEach(1...10, id: \.self) { level in
+                                Button("Start Intensity: \(level)/10") {
+                                    appState.updatePreIntensity(level)
+                                }
+                            }
+                        } label: {
+                            Text(detail.session.intensityPre.map { "Start: \($0)/10" } ?? "+ Start Intensity")
+                                .font(.caption)
+                        }
+                        .menuStyle(.borderlessButton)
+                        .fixedSize()
                     }
 
                     if detail.session.isCompleted {

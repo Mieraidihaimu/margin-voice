@@ -32,7 +32,6 @@ public final class AppState: NSObject, ObservableObject, AVAudioPlayerDelegate {
     @Published public var historyHighReliefOnly: Bool = false
 
     // MARK: - Check-In Sheets
-    @Published public var pendingFrameworkForStart: ThinkingFramework?
     @Published public var isCompletionCheckInPresented: Bool = false
 
     // MARK: - Recording & WhisperKit
@@ -166,7 +165,6 @@ public final class AppState: NSObject, ObservableObject, AVAudioPlayerDelegate {
                 title: customTitle,
                 intensityPre: intensityPre
             )
-            pendingFrameworkForStart = nil
             refreshHistory()
             openSession(id: session.id)
         } catch {

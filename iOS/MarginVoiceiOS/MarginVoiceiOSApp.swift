@@ -59,11 +59,6 @@ struct IOSRootView: View {
             }
             .tag(IOSTab.history)
         }
-        .sheet(item: $appState.pendingFrameworkForStart) { framework in
-            IOSStartSessionSheet(framework: framework) { title, preIntensity in
-                appState.startSession(framework: framework, customTitle: title, intensityPre: preIntensity)
-            }
-        }
         .sheet(isPresented: $appState.isCompletionCheckInPresented) {
             if let detail = appState.activeDetail {
                 IOSCompletionCheckInSheet(detail: detail) { postIntensity in

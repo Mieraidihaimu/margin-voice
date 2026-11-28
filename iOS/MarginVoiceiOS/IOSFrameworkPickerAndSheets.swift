@@ -18,7 +18,7 @@ struct IOSFrameworkPickerView: View {
 
                         ForEach(items) { framework in
                             Button {
-                                appState.pendingFrameworkForStart = framework
+                                appState.startSession(framework: framework)
                             } label: {
                                 VStack(alignment: .leading, spacing: 8) {
                                     HStack {
@@ -61,65 +61,6 @@ struct IOSFrameworkPickerView: View {
                 }
             }
             .padding(16)
-        }
-    }
-}
-
-struct IOSStartSessionSheet: View {
-    @Environment(\.dismiss) private var dismiss
-    let framework: ThinkingFramework
-    let onBegin: (String?, Int?) -> Void
-
-    @State private var topicTitle = ""
-    @State private var includeIntensity = true
-    @State private var intensity: Double = 6
-
-    var body: some View {
-        NavigationStack {
-            Form {
-                Section(framework.category.displayName) {
-                    Text(framework.purpose)
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                    TextField("Optional topic (e.g., Launch stress)", text: $topicTitle)
-                }
-
-                Section("Optional Check-In") {
-                    Toggle("Log starting intensity (1–10)", isOn: $includeIntensity)
-                    if includeIntensity {
-                        HStack {
-                            Text("Intensity")
-                            Spacer()
-                            Text("\(Int(intensity))/10")
-                                .monospacedDigit()
-                                .bold()
-                        }
-                        Slider(value: $intensity, in: 1...10, step: 1)
-                    }
-                }
-
-                Section {
-                    Button("Begin Timeline") {
-                        onBegin(topicTitle, includeIntensity ? Int(intensity) : nil)
-                        dismiss()
-                    }
-                    .frame(maxWidth: .infinity, alignment: .center)
-                    .fontWeight(.semibold)
-
-                    Button("Skip Check-In & Start") {
-                        onBegin(topicTitle, nil)
-                        dismiss()
-                    }
-                    .frame(maxWidth: .infinity, alignment: .center)
-                }
-            }
-            .navigationTitle(framework.name)
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
-                    Button("Cancel") { dismiss() }
-                }
-            }
         }
     }
 }

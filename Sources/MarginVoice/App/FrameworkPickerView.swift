@@ -26,7 +26,7 @@ struct FrameworkPickerView: View {
                                         framework: framework,
                                         accent: categoryAccent(category),
                                         onStart: {
-                                            appState.pendingFrameworkForStart = framework
+                                            appState.startSession(framework: framework)
                                         }
                                     )
                                 }
@@ -40,11 +40,6 @@ struct FrameworkPickerView: View {
             .frame(maxWidth: .infinity)
         }
         .background(Color(nsColor: .textBackgroundColor))
-        .sheet(item: $appState.pendingFrameworkForStart) { framework in
-            StartSessionCheckInSheet(framework: framework) { title, preIntensity in
-                appState.startSession(framework: framework, customTitle: title, intensityPre: preIntensity)
-            }
-        }
     }
 
     private var headerSection: some View {
@@ -124,88 +119,6 @@ private struct FrameworkCardView: View {
             RoundedRectangle(cornerRadius: 14)
                 .strokeBorder(accent.opacity(0.22), lineWidth: 1)
         )
-    }
-}
-
-struct StartSessionCheckInSheet: View {
-    @Environment(\.dismiss) private var dismiss
-    let framework: ThinkingFramework
-    let onBegin: (String?, Int?) -> Void
-
-    @State private var topicTitle: String = ""
-    @State private var includeIntensity: Bool = true
-    @State private var intensityValue: Double = 6
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 18) {
-            HStack(spacing: 10) {
-                Image(systemName: framework.iconName)
-                    .font(.title2)
-                    .foregroundStyle(categoryAccent(framework.category))
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(framework.name)
-                        .font(.title3.weight(.semibold))
-                    Text(framework.category.displayName)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
-            }
-
-            TextField("Optional topic (e.g., Launch anxiety, Q1 architecture call)", text: $topicTitle)
-                .textFieldStyle(.roundedBorder)
-
-            VStack(alignment: .leading, spacing: 8) {
-                HStack {
-                    Toggle("Log starting emotional intensity (1–10)", isOn: $includeIntensity)
-                        .font(.subheadline.weight(.medium))
-                    Spacer()
-                    if includeIntensity {
-                        Text("\(Int(intensityValue))/10")
-                            .font(.subheadline.monospacedDigit().weight(.bold))
-                            .foregroundStyle(categoryAccent(framework.category))
-                    }
-                }
-
-                if includeIntensity {
-                    Slider(value: $intensityValue, in: 1...10, step: 1)
-                    HStack {
-                        Text("1 Calm")
-                        Spacer()
-                        Text("5 Tense")
-                        Spacer()
-                        Text("10 Overwhelmed")
-                    }
-                    .font(.caption2)
-                    .foregroundStyle(.secondary)
-                }
-            }
-            .padding(12)
-            .background(Color.secondary.opacity(0.08), in: RoundedRectangle(cornerRadius: 10))
-
-            HStack {
-                Button("Skip Check-In & Start") {
-                    onBegin(topicTitle, nil)
-                    dismiss()
-                }
-                .buttonStyle(.borderless)
-
-                Spacer()
-
-                Button("Cancel") {
-                    dismiss()
-                }
-                .keyboardShortcut(.cancelAction)
-
-                Button("Begin Timeline") {
-                    onBegin(topicTitle, includeIntensity ? Int(intensityValue) : nil)
-                    dismiss()
-                }
-                .buttonStyle(.borderedProminent)
-                .keyboardShortcut(.defaultAction)
-            }
-        }
-        .padding(22)
-        .frame(width: 470)
     }
 }
 

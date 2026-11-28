@@ -75,10 +75,21 @@ struct IOSSessionTimelineView: View {
                         .padding(.horizontal, 8)
                         .padding(.vertical, 3)
                         .background((delta < 0 ? Color.teal : Color.orange).opacity(0.14), in: Capsule())
-                } else if let pre = detail.session.intensityPre {
-                    Text("Start: \(pre)/10")
-                        .font(.caption2.monospacedDigit())
-                        .foregroundStyle(.secondary)
+                } else {
+                    Menu {
+                        ForEach(1...10, id: \.self) { level in
+                            Button("Start Intensity: \(level)/10") {
+                                appState.updatePreIntensity(level)
+                            }
+                        }
+                    } label: {
+                        Text(detail.session.intensityPre.map { "Start: \($0)/10" } ?? "+ Intensity")
+                            .font(.caption2.monospacedDigit().weight(.medium))
+                            .foregroundStyle(.secondary)
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 3)
+                            .background(Color.secondary.opacity(0.14), in: Capsule())
+                    }
                 }
 
                 Spacer()

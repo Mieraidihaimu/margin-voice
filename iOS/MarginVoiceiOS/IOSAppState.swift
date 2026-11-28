@@ -26,7 +26,6 @@ final class IOSAppState: NSObject, ObservableObject, AVAudioPlayerDelegate {
     @Published var historyCategoryFilter: FrameworkCategory?
     @Published var historyHighReliefOnly: Bool = false
 
-    @Published var pendingFrameworkForStart: ThinkingFramework?
     @Published var isCompletionCheckInPresented: Bool = false
     @Published var isSettingsPresented: Bool = false
 
@@ -125,18 +124,28 @@ final class IOSAppState: NSObject, ObservableObject, AVAudioPlayerDelegate {
         }
     }
 
-    func startSession(framework: ThinkingFramework, customTitle: String?, intensityPre: Int?) {
+    func startSession(framework: ThinkingFramework, customTitle: String? = nil, intensityPre: Int? = nil) {
         do {
             let session = try sessionStore.createSession(
                 framework: framework,
                 title: customTitle,
                 intensityPre: intensityPre
             )
-            pendingFrameworkForStart = nil
             refreshHistory()
             openSession(id: session.id, switchToSessionTab: true)
         } catch {
             errorMessage = "Failed to start session: \(error.localizedDescription)"
+        }
+    }
+
+    func updatePreIntensity(_ value: Int) {
+        guard let session = activeDetail?.session else { return }
+        do {
+            _ = try sessionStore.updateIntensity(sessionId: session.id, pre: value, post: nil)
+            reloadActiveDetail()
+            refreshHistory()
+        } catch {
+            errorMessage = error.localizedDescription
         }
     }
 
