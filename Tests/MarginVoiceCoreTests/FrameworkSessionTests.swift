@@ -73,6 +73,29 @@ final class FrameworkSessionTests: XCTestCase {
         XCTAssertEqual(try store.fetchSessionDetail(sessionId: session.id).takes.count, 1)
     }
 
+    func testEmptySessionsAreExcludedFromTimelineAndDeletedWhenEmpty() throws {
+        let db = try DatabaseManager(path: nil)
+        let store = SessionStore(databaseManager: db)
+        let cbt = FrameworkCatalog.cbtThoughtRecord
+
+        let emptySession = try store.createSession(framework: cbt, title: "Empty Draft")
+        XCTAssertTrue(try store.fetchTimelineSummaries().isEmpty)
+        XCTAssertEqual(try store.fetchTimelineSummaries(includeEmpty: true).count, 1)
+
+        _ = try store.addVoiceTake(
+            sessionId: emptySession.id,
+            step: cbt.steps[0],
+            transcript: "Now it has a note.",
+            durationSeconds: 2.0
+        )
+        XCTAssertEqual(try store.fetchTimelineSummaries().count, 1)
+        XCTAssertFalse(try store.deleteSessionIfEmpty(sessionId: emptySession.id))
+
+        let toDiscard = try store.createSession(framework: cbt, title: "Never Spoken")
+        XCTAssertTrue(try store.deleteSessionIfEmpty(sessionId: toDiscard.id))
+        XCTAssertEqual(try store.fetchTimelineSummaries(includeEmpty: true).count, 1)
+    }
+
     func testSessionMarkdownExporterProducesFrontmatterAndTakeaway() throws {
         let db = try DatabaseManager(path: nil)
         let store = SessionStore(databaseManager: db)

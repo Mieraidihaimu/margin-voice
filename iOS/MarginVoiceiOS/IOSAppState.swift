@@ -6,7 +6,6 @@ import UIKit
 
 enum IOSTab: Hashable {
     case frameworks
-    case session
     case history
 }
 
@@ -18,13 +17,20 @@ final class IOSAppState: NSObject, ObservableObject, AVAudioPlayerDelegate {
     private let transcriber = WhisperTranscriber()
 
     @Published var selectedTab: IOSTab = .frameworks
+    @Published var frameworksNavPath: [String] = []
+    @Published var historyNavPath: [String] = []
     @Published var frameworks: [ThinkingFramework] = FrameworkCatalog.all
     @Published var timelineSummaries: [SessionTimelineSummary] = []
     @Published var activeDetail: SessionDetail?
+    @Published var editingTakeId: String?
     @Published var selectedQuestionByStepId: [String: String] = [:]
     @Published var expandedStepIds: Set<String> = []
     @Published var historyCategoryFilter: FrameworkCategory?
     @Published var historyHighReliefOnly: Bool = false
+
+    var isEditingTake: Bool {
+        editingTakeId != nil
+    }
 
     @Published var isCompletionCheckInPresented: Bool = false
     @Published var isSettingsPresented: Bool = false
@@ -87,9 +93,6 @@ final class IOSAppState: NSObject, ObservableObject, AVAudioPlayerDelegate {
             }
         }
         refreshHistory()
-        if let latest = timelineSummaries.first {
-            openSession(id: latest.session.id, switchToSessionTab: false)
-        }
         applyLaunchArguments()
     }
 
@@ -98,7 +101,11 @@ final class IOSAppState: NSObject, ObservableObject, AVAudioPlayerDelegate {
         if let idx = args.firstIndex(of: "--launch-tab"), args.indices.contains(idx + 1) {
             switch args[idx + 1] {
             case "frameworks": selectedTab = .frameworks
-            case "session": selectedTab = .session
+            case "session":
+                selectedTab = .frameworks
+                if let latest = timelineSummaries.first {
+                    openSession(id: latest.session.id, in: .frameworks)
+                }
             case "history": selectedTab = .history
             default: break
             }
@@ -131,8 +138,7 @@ final class IOSAppState: NSObject, ObservableObject, AVAudioPlayerDelegate {
                 title: customTitle,
                 intensityPre: intensityPre
             )
-            refreshHistory()
-            openSession(id: session.id, switchToSessionTab: true)
+            openSession(id: session.id, in: .frameworks)
         } catch {
             errorMessage = "Failed to start session: \(error.localizedDescription)"
         }
@@ -149,22 +155,54 @@ final class IOSAppState: NSObject, ObservableObject, AVAudioPlayerDelegate {
         }
     }
 
-    func openSession(id: String, switchToSessionTab: Bool = true) {
+    func openSession(id: String, in tab: IOSTab? = nil) {
         do {
             let detail = try sessionStore.fetchSessionDetail(sessionId: id)
+            editingTakeId = nil
             activeDetail = detail
-            if switchToSessionTab {
-                selectedTab = .session
+            let targetTab = tab ?? selectedTab
+            selectedTab = targetTab
+            switch targetTab {
+            case .frameworks:
+                frameworksNavPath = [id]
+            case .history:
+                historyNavPath = [id]
             }
         } catch {
             errorMessage = error.localizedDescription
         }
     }
 
+    func handleNavigationPop(oldPath: [String], newPath: [String]) {
+        let poppedIds = oldPath.filter { !newPath.contains($0) }
+        guard !poppedIds.isEmpty else { return }
+
+        for sessionId in poppedIds {
+            if let playingId = playingTakeId,
+               activeDetail?.takes.contains(where: { $0.id == playingId }) == true {
+                stopPlayback()
+            }
+            editingTakeId = nil
+
+            let isRecordingThisSession = isRecording && recordingSessionId == sessionId
+            let isTranscribingThisSession = isTranscribing && (activeDetail?.session.id == sessionId)
+            if !isRecordingThisSession && !isTranscribingThisSession {
+                _ = try? sessionStore.deleteSessionIfEmpty(sessionId: sessionId)
+            }
+            if activeDetail?.session.id == sessionId {
+                activeDetail = nil
+            }
+        }
+        refreshHistory()
+    }
+
     func deleteSession(id: String) {
         do {
+            frameworksNavPath.removeAll { $0 == id }
+            historyNavPath.removeAll { $0 == id }
             if let detail = activeDetail, detail.session.id == id {
                 stopPlayback()
+                editingTakeId = nil
                 for take in detail.takes {
                     if let path = take.audioPath {
                         try? FileManager.default.removeItem(atPath: path)
@@ -313,6 +351,7 @@ final class IOSAppState: NSObject, ObservableObject, AVAudioPlayerDelegate {
                 }
 
                 self.isRecording = true
+                self.setKeepScreenAwake(true)
                 UIImpactFeedbackGenerator(style: .medium).impactOccurred()
 
                 self.recordingTimer?.invalidate()
@@ -327,6 +366,7 @@ final class IOSAppState: NSObject, ObservableObject, AVAudioPlayerDelegate {
                 self.recordingStep = nil
                 self.recordingPromptQuestion = nil
                 self.isRecording = false
+                self.setKeepScreenAwake(false)
                 self.errorMessage = "Failed to start recording: \(error.localizedDescription)"
             }
         }
@@ -337,6 +377,7 @@ final class IOSAppState: NSObject, ObservableObject, AVAudioPlayerDelegate {
         recordingTimer?.invalidate()
         recordingTimer = nil
         isRecording = false
+        setKeepScreenAwake(false)
         currentAudioLevel = 0.1
         UIImpactFeedbackGenerator(style: .light).impactOccurred()
 
@@ -467,6 +508,10 @@ final class IOSAppState: NSObject, ObservableObject, AVAudioPlayerDelegate {
             .appendingPathComponent(SessionMarkdownExporter.suggestedFilename(for: detail.session))
         try? markdown.write(to: url, atomically: true, encoding: .utf8)
         return url
+    }
+
+    private func setKeepScreenAwake(_ awake: Bool) {
+        UIApplication.shared.isIdleTimerDisabled = awake
     }
 
     private func showToast(_ message: String) {

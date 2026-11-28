@@ -55,6 +55,7 @@ public final class AppState: NSObject, ObservableObject, AVAudioPlayerDelegate {
     private var recordingSessionId: String?
     private var recordingStep: FrameworkStepTemplate?
     private var recordingPromptQuestion: String?
+    private var recordingActivity: NSObjectProtocol?
     private var audioPlayer: AVAudioPlayer?
 
     public var currentStep: FrameworkStepTemplate? {
@@ -159,13 +160,13 @@ public final class AppState: NSObject, ObservableObject, AVAudioPlayerDelegate {
         customTitle: String? = nil,
         intensityPre: Int? = nil
     ) {
+        cleanupEmptyActiveSessionIfNeeded()
         do {
             let session = try sessionStore.createSession(
                 framework: framework,
                 title: customTitle,
                 intensityPre: intensityPre
             )
-            refreshHistory()
             openSession(id: session.id)
         } catch {
             errorMessage = "Failed to start session: \(error.localizedDescription)"
@@ -173,12 +174,26 @@ public final class AppState: NSObject, ObservableObject, AVAudioPlayerDelegate {
     }
 
     public func openSession(id: String) {
+        cleanupEmptyActiveSessionIfNeeded(excludingSessionId: id)
         do {
             let detail = try sessionStore.fetchSessionDetail(sessionId: id)
             activeDetail = detail
             destination = .session(id)
         } catch {
             errorMessage = error.localizedDescription
+        }
+    }
+
+    private func cleanupEmptyActiveSessionIfNeeded(excludingSessionId: String? = nil) {
+        guard let detail = activeDetail,
+              detail.session.id != excludingSessionId,
+              !isRecording,
+              !isTranscribing,
+              recordingSessionId != detail.session.id else {
+            return
+        }
+        if (try? sessionStore.deleteSessionIfEmpty(sessionId: detail.session.id)) == true {
+            refreshHistory()
         }
     }
 
@@ -355,6 +370,7 @@ public final class AppState: NSObject, ObservableObject, AVAudioPlayerDelegate {
                 }
 
                 self.isRecording = true
+                self.setKeepScreenAwake(true)
                 self.hudController.show()
 
                 self.recordingTimer?.invalidate()
@@ -369,6 +385,7 @@ public final class AppState: NSObject, ObservableObject, AVAudioPlayerDelegate {
                 self.recordingStep = nil
                 self.recordingPromptQuestion = nil
                 self.isRecording = false
+                self.setKeepScreenAwake(false)
                 self.errorMessage = "Failed to start recording: \(error.localizedDescription)"
             }
         }
@@ -379,6 +396,7 @@ public final class AppState: NSObject, ObservableObject, AVAudioPlayerDelegate {
         recordingTimer?.invalidate()
         recordingTimer = nil
         isRecording = false
+        setKeepScreenAwake(false)
         currentAudioLevel = 0.08
 
         let sessionId = recordingSessionId ?? activeDetail?.session.id
@@ -502,6 +520,20 @@ public final class AppState: NSObject, ObservableObject, AVAudioPlayerDelegate {
         Task { @MainActor [weak self] in
             self?.playingTakeId = nil
             self?.audioPlayer = nil
+        }
+    }
+
+    private func setKeepScreenAwake(_ awake: Bool) {
+        if awake {
+            if recordingActivity == nil {
+                recordingActivity = ProcessInfo.processInfo.beginActivity(
+                    options: [.idleDisplaySleepDisabled, .userInitiated],
+                    reason: "Recording voice reflection in MarginVoice"
+                )
+            }
+        } else if let activity = recordingActivity {
+            ProcessInfo.processInfo.endActivity(activity)
+            recordingActivity = nil
         }
     }
 

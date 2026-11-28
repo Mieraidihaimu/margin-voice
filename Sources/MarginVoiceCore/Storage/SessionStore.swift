@@ -172,6 +172,17 @@ public final class SessionStore: Sendable {
         }
     }
 
+    @discardableResult
+    public func deleteSessionIfEmpty(sessionId: String) throws -> Bool {
+        try dbQueue.write { db in
+            let takeCount = try VoiceTake
+                .filter(Column("sessionId") == sessionId)
+                .fetchCount(db)
+            guard takeCount == 0 else { return false }
+            return try ThinkingSession.deleteOne(db, key: sessionId)
+        }
+    }
+
     public func addVoiceTake(
         sessionId: String,
         step: FrameworkStepTemplate,
@@ -228,18 +239,24 @@ public final class SessionStore: Sendable {
         }
     }
 
-    public func fetchTimelineSummaries(category: FrameworkCategory? = nil) throws -> [SessionTimelineSummary] {
+    public func fetchTimelineSummaries(
+        category: FrameworkCategory? = nil,
+        includeEmpty: Bool = false
+    ) throws -> [SessionTimelineSummary] {
         try dbQueue.read { db in
             var query = ThinkingSession.order(Column("createdAt").desc)
             if let category {
                 query = query.filter(Column("category") == category.rawValue)
             }
             let sessions = try query.fetchAll(db)
-            return try sessions.map { session in
+            return try sessions.compactMap { session in
                 let takes = try VoiceTake
                     .filter(Column("sessionId") == session.id)
                     .order(Column("stepIndex").asc, Column("createdAt").asc)
                     .fetchAll(db)
+                if !includeEmpty && takes.isEmpty {
+                    return nil
+                }
                 let duration = takes.reduce(0) { $0 + $1.durationSeconds }
                 let preview = takes.last?.editedTranscript
                 return SessionTimelineSummary(

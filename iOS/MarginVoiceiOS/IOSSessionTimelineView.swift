@@ -1,5 +1,6 @@
 import MarginVoiceCore
 import SwiftUI
+import UIKit
 
 struct IOSSessionTimelineView: View {
     @ObservedObject var appState: IOSAppState
@@ -37,12 +38,35 @@ struct IOSSessionTimelineView: View {
                         }
                         .padding(.horizontal, 16)
                         .padding(.top, 12)
-                        .padding(.bottom, 136)
+                        .padding(.bottom, appState.isEditingTake ? 24 : 136)
                     }
+                    .scrollDismissesKeyboard(.interactively)
                     .onChange(of: detail.session.currentStepIndex) { _, newIdx in
                         if detail.framework.steps.indices.contains(newIdx) {
                             withAnimation(.easeInOut(duration: 0.25)) {
                                 proxy.scrollTo(detail.framework.steps[newIdx].id, anchor: .center)
+                            }
+                        }
+                    }
+                    .onChange(of: appState.editingTakeId) { _, takeId in
+                        if let takeId {
+                            DispatchQueue.main.asyncAfter(deadline: .now() + 0.12) {
+                                withAnimation(.easeInOut(duration: 0.25)) {
+                                    proxy.scrollTo(takeId, anchor: .center)
+                                }
+                            }
+                        }
+                    }
+                    .toolbar {
+                        ToolbarItemGroup(placement: .keyboard) {
+                            Spacer()
+                            Button("Hide Keyboard") {
+                                UIApplication.shared.sendAction(
+                                    #selector(UIResponder.resignFirstResponder),
+                                    to: nil,
+                                    from: nil,
+                                    for: nil
+                                )
                             }
                         }
                     }
@@ -84,28 +108,38 @@ struct IOSSessionTimelineView: View {
                         }
                     } label: {
                         Text(detail.session.intensityPre.map { "Start: \($0)/10" } ?? "+ Intensity")
-                            .font(.caption2.monospacedDigit().weight(.medium))
+                            .font(.caption.monospacedDigit().weight(.medium))
                             .foregroundStyle(.secondary)
-                            .padding(.horizontal, 8)
-                            .padding(.vertical, 3)
+                            .padding(.horizontal, 10)
+                            .frame(minHeight: 44)
                             .background(Color.secondary.opacity(0.14), in: Capsule())
+                            .contentShape(Rectangle())
                     }
                 }
 
                 Spacer()
 
                 if detail.session.isCompleted {
-                    Button("Reopen") {
+                    Button {
                         appState.reopenActiveSession()
+                    } label: {
+                        Text("Reopen")
+                            .font(.subheadline.weight(.semibold))
+                            .padding(.horizontal, 10)
+                            .frame(minHeight: 44)
+                            .contentShape(Rectangle())
                     }
-                    .font(.caption.weight(.semibold))
                 } else {
-                    Button("Finish") {
+                    Button {
                         appState.isCompletionCheckInPresented = true
+                    } label: {
+                        Text("Finish")
+                            .font(.subheadline.weight(.semibold))
+                            .padding(.horizontal, 14)
+                            .frame(minHeight: 44)
+                            .contentShape(Rectangle())
                     }
-                    .font(.caption.weight(.semibold))
                     .buttonStyle(.bordered)
-                    .controlSize(.mini)
                 }
             }
 
@@ -160,16 +194,20 @@ private struct IOSTimelineStepRow: View {
                     Spacer()
 
                     if !isActive {
-                        Button(isExpanded ? "Collapse" : "Focus") {
+                        Button {
                             if isExpanded {
                                 onToggleExpand()
                             } else {
                                 onActivate()
                             }
+                        } label: {
+                            Text(isExpanded ? "Collapse" : "Focus")
+                                .font(.caption.weight(.semibold))
+                                .padding(.horizontal, 12)
+                                .frame(minWidth: 44, minHeight: 44)
+                                .contentShape(Rectangle())
                         }
-                        .font(.caption2.weight(.semibold))
                         .buttonStyle(.bordered)
-                        .controlSize(.mini)
                     }
                 }
                 .contentShape(Rectangle())
@@ -281,10 +319,12 @@ private struct IOSTimelineStepRow: View {
                 IOSTakeCard(
                     take: take,
                     isPlaying: appState.playingTakeId == take.id,
+                    activeEditingTakeId: $appState.editingTakeId,
                     onSaveEdit: { updated in appState.updateTakeTranscript(take, text: updated) },
                     onTogglePlay: { appState.togglePlayback(for: take) },
                     onDelete: { appState.deleteTake(take) }
                 )
+                .id(take.id)
             }
         }
     }
@@ -293,16 +333,18 @@ private struct IOSTimelineStepRow: View {
 private struct IOSTakeCard: View {
     let take: VoiceTake
     let isPlaying: Bool
+    @Binding var activeEditingTakeId: String?
     let onSaveEdit: (String) -> Void
     let onTogglePlay: () -> Void
     let onDelete: () -> Void
 
     @State private var isEditing = false
     @State private var draft = ""
+    @FocusState private var isEditorFocused: Bool
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 4) {
                 Text(take.createdAt, style: .time)
                     .font(.caption2)
                     .foregroundStyle(.secondary)
@@ -315,43 +357,118 @@ private struct IOSTakeCard: View {
                 if take.audioPath != nil {
                     Button(action: onTogglePlay) {
                         Image(systemName: isPlaying ? "stop.fill" : "play.fill")
-                            .font(.caption)
+                            .font(.subheadline)
+                            .frame(minWidth: 44, minHeight: 44)
+                            .contentShape(Rectangle())
                     }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(isPlaying ? "Stop audio" : "Play audio")
                 }
                 Button {
-                    draft = take.editedTranscript
-                    isEditing.toggle()
+                    if isEditing {
+                        cancelEditing()
+                    } else {
+                        beginEditing()
+                    }
                 } label: {
-                    Image(systemName: "pencil")
-                        .font(.caption)
+                    Image(systemName: isEditing ? "pencil.slash" : "pencil")
+                        .font(.subheadline)
+                        .foregroundStyle(isEditing ? Color.accentColor : Color.primary)
+                        .frame(minWidth: 44, minHeight: 44)
+                        .contentShape(Rectangle())
                 }
-                Button(role: .destructive, action: onDelete) {
+                .buttonStyle(.plain)
+                .accessibilityLabel("Edit transcript")
+
+                Button(role: .destructive) {
+                    if isEditing {
+                        cancelEditing()
+                    }
+                    onDelete()
+                } label: {
                     Image(systemName: "trash")
-                        .font(.caption)
+                        .font(.subheadline)
+                        .frame(minWidth: 44, minHeight: 44)
+                        .contentShape(Rectangle())
                 }
+                .buttonStyle(.plain)
+                .foregroundStyle(.red)
+                .accessibilityLabel("Delete take")
             }
 
             if isEditing {
                 TextEditor(text: $draft)
-                    .frame(minHeight: 70)
-                    .padding(6)
-                    .background(Color(.systemBackground), in: RoundedRectangle(cornerRadius: 8))
-                HStack {
+                    .focused($isEditorFocused)
+                    .scrollContentBackground(.hidden)
+                    .font(.body)
+                    .frame(minHeight: 100)
+                    .padding(8)
+                    .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 10))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 10)
+                            .strokeBorder(Color.accentColor.opacity(0.65), lineWidth: 1.5)
+                    )
+
+                HStack(spacing: 12) {
                     Spacer()
-                    Button("Cancel") { isEditing = false }
-                    Button("Save") {
+                    Button {
+                        cancelEditing()
+                    } label: {
+                        Text("Cancel")
+                            .font(.subheadline.weight(.medium))
+                            .padding(.horizontal, 12)
+                            .frame(minWidth: 72, minHeight: 44)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.bordered)
+
+                    Button {
                         onSaveEdit(draft)
-                        isEditing = false
+                        cancelEditing()
+                    } label: {
+                        Text("Save")
+                            .font(.subheadline.weight(.semibold))
+                            .padding(.horizontal, 16)
+                            .frame(minWidth: 72, minHeight: 44)
+                            .contentShape(Rectangle())
                     }
                     .buttonStyle(.borderedProminent)
                 }
-                .font(.caption)
             } else {
                 Text(take.editedTranscript)
                     .font(.subheadline)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .contentShape(Rectangle())
+                    .onTapGesture(count: 2) {
+                        beginEditing()
+                    }
             }
         }
         .padding(10)
         .background(Color(.systemBackground), in: RoundedRectangle(cornerRadius: 10))
+        .onChange(of: activeEditingTakeId) { _, newId in
+            if isEditing && newId != take.id {
+                isEditorFocused = false
+                isEditing = false
+            }
+        }
+    }
+
+    private func beginEditing() {
+        draft = take.editedTranscript
+        activeEditingTakeId = take.id
+        isEditing = true
+        Task { @MainActor in
+            await Task.yield()
+            isEditorFocused = true
+        }
+    }
+
+    private func cancelEditing() {
+        isEditorFocused = false
+        isEditing = false
+        if activeEditingTakeId == take.id {
+            activeEditingTakeId = nil
+        }
     }
 }

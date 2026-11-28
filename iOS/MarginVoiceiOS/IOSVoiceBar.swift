@@ -15,14 +15,16 @@ struct IOSVoiceBar: View {
                     .transition(.move(edge: .bottom).combined(with: .opacity))
             }
 
-            HStack(spacing: 10) {
+            HStack(spacing: 8) {
                 Button {
                     appState.previousStep()
                 } label: {
                     Image(systemName: "chevron.left")
-                        .font(.system(size: 14, weight: .semibold))
-                        .frame(width: 32, height: 32)
+                        .font(.system(size: 15, weight: .semibold))
+                        .frame(width: 36, height: 36)
                         .background(Color.secondary.opacity(0.14), in: Circle())
+                        .frame(minWidth: 44, minHeight: 44)
+                        .contentShape(Circle())
                 }
                 .disabled((appState.activeDetail?.session.currentStepIndex ?? 0) == 0 || appState.isRecording)
 
@@ -69,9 +71,11 @@ struct IOSVoiceBar: View {
                     appState.toggleRecording()
                 } label: {
                     Image(systemName: appState.isRecording ? "stop.fill" : "waveform")
-                        .font(.system(size: 13, weight: .semibold))
-                        .frame(width: 32, height: 32)
+                        .font(.system(size: 14, weight: .semibold))
+                        .frame(width: 36, height: 36)
                         .background(Color.secondary.opacity(0.14), in: Circle())
+                        .frame(minWidth: 44, minHeight: 44)
+                        .contentShape(Circle())
                 }
                 .disabled(appState.isTranscribing || appState.activeDetail == nil)
 
@@ -79,7 +83,7 @@ struct IOSVoiceBar: View {
                 ZStack {
                     Circle()
                         .fill(appState.isRecording ? Color.red : Color.accentColor)
-                        .frame(width: 46, height: 46)
+                        .frame(width: 48, height: 48)
                         .scaleEffect(isHoldingGesture || appState.isRecording ? 1.08 : 1.0)
                         .animation(.spring(response: 0.2), value: appState.isRecording)
 
@@ -87,6 +91,7 @@ struct IOSVoiceBar: View {
                         .font(.system(size: 19, weight: .semibold))
                         .foregroundStyle(.white)
                 }
+                .contentShape(Circle())
                 .gesture(
                     DragGesture(minimumDistance: 0)
                         .onChanged { _ in
@@ -110,9 +115,11 @@ struct IOSVoiceBar: View {
                     appState.nextStep()
                 } label: {
                     Image(systemName: isLastStep ? "checkmark" : "chevron.right")
-                        .font(.system(size: 14, weight: .semibold))
-                        .frame(width: 32, height: 32)
+                        .font(.system(size: 15, weight: .semibold))
+                        .frame(width: 36, height: 36)
                         .background(Color.secondary.opacity(0.14), in: Circle())
+                        .frame(minWidth: 44, minHeight: 44)
+                        .contentShape(Circle())
                 }
                 .disabled(appState.activeDetail == nil || appState.isRecording)
             }

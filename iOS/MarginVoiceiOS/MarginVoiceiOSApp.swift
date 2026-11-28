@@ -16,43 +16,32 @@ struct IOSRootView: View {
 
     var body: some View {
         TabView(selection: $appState.selectedTab) {
-            NavigationStack {
+            NavigationStack(path: $appState.frameworksNavPath) {
                 IOSFrameworkPickerView(appState: appState)
                     .navigationTitle("Frameworks")
                     .toolbar { settingsToolbarItem }
+                    .navigationDestination(for: String.self) { sessionId in
+                        IOSSessionDetailView(appState: appState, sessionId: sessionId)
+                    }
+            }
+            .onChange(of: appState.frameworksNavPath) { oldPath, newPath in
+                appState.handleNavigationPop(oldPath: oldPath, newPath: newPath)
             }
             .tabItem {
                 Label("Frameworks", systemImage: "square.grid.2x2")
             }
             .tag(IOSTab.frameworks)
 
-            NavigationStack {
-                ZStack(alignment: .bottom) {
-                    IOSSessionTimelineView(appState: appState)
-                    IOSVoiceBar(appState: appState)
-                }
-                .navigationTitle(appState.activeDetail?.session.title ?? "Session")
-                .navigationBarTitleDisplayMode(.inline)
-                .toolbar {
-                    settingsToolbarItem
-                    ToolbarItem(placement: .topBarTrailing) {
-                        if let exportURL = appState.exportMarkdownFileURL() {
-                            ShareLink(item: exportURL) {
-                                Image(systemName: "square.and.arrow.up")
-                            }
-                        }
-                    }
-                }
-            }
-            .tabItem {
-                Label("Session", systemImage: "waveform.path")
-            }
-            .tag(IOSTab.session)
-
-            NavigationStack {
+            NavigationStack(path: $appState.historyNavPath) {
                 IOSHistoryTimelineView(appState: appState)
                     .navigationTitle("Timeline")
                     .toolbar { settingsToolbarItem }
+                    .navigationDestination(for: String.self) { sessionId in
+                        IOSSessionDetailView(appState: appState, sessionId: sessionId)
+                    }
+            }
+            .onChange(of: appState.historyNavPath) { oldPath, newPath in
+                appState.handleNavigationPop(oldPath: oldPath, newPath: newPath)
             }
             .tabItem {
                 Label("Timeline", systemImage: "chart.xyaxis.line")
@@ -90,6 +79,45 @@ struct IOSRootView: View {
                 appState.isSettingsPresented = true
             } label: {
                 Image(systemName: "gearshape")
+                    .frame(minWidth: 44, minHeight: 44)
+                    .contentShape(Rectangle())
+            }
+        }
+    }
+}
+
+private struct IOSSessionDetailView: View {
+    @ObservedObject var appState: IOSAppState
+    let sessionId: String
+
+    var body: some View {
+        ZStack(alignment: .bottom) {
+            IOSSessionTimelineView(appState: appState)
+            if !appState.isEditingTake {
+                IOSVoiceBar(appState: appState)
+            }
+        }
+        .navigationTitle(appState.activeDetail?.session.title ?? "Session")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar(.hidden, for: .tabBar)
+        .navigationBarBackButtonHidden(appState.isRecording)
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                if let detail = appState.activeDetail,
+                   !detail.takes.isEmpty,
+                   let exportURL = appState.exportMarkdownFileURL() {
+                    ShareLink(item: exportURL) {
+                        Image(systemName: "square.and.arrow.up")
+                            .frame(minWidth: 44, minHeight: 44)
+                            .contentShape(Rectangle())
+                    }
+                }
+            }
+        }
+        .onAppear {
+            if appState.activeDetail?.session.id != sessionId,
+               let detail = try? appState.sessionStore.fetchSessionDetail(sessionId: sessionId) {
+                appState.activeDetail = detail
             }
         }
     }
