@@ -3,6 +3,7 @@ import GRDB
 
 public enum FrameworkCategory: String, Codable, CaseIterable, Sendable, Identifiable {
     case worryManagement = "worry_management"
+    case stressReset = "stress_reset"
     case emotionalDiscovery = "emotional_discovery"
     case structuredThinking = "structured_thinking"
     case dailyClarity = "daily_clarity"
@@ -12,6 +13,7 @@ public enum FrameworkCategory: String, Codable, CaseIterable, Sendable, Identifi
     public var displayName: String {
         switch self {
         case .worryManagement: return "Worry Management"
+        case .stressReset: return "Stress Reset"
         case .emotionalDiscovery: return "Emotional Discovery"
         case .structuredThinking: return "Structured Thinking"
         case .dailyClarity: return "Daily Clarity"
@@ -21,6 +23,7 @@ public enum FrameworkCategory: String, Codable, CaseIterable, Sendable, Identifi
     public var systemImage: String {
         switch self {
         case .worryManagement: return "shield.lefthalf.filled"
+        case .stressReset: return "wind"
         case .emotionalDiscovery: return "heart.text.square"
         case .structuredThinking: return "point.3.connected.trianglepath.dotted"
         case .dailyClarity: return "moon.stars"

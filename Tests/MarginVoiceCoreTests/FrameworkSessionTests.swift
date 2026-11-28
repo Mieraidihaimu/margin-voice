@@ -3,10 +3,15 @@ import XCTest
 @testable import MarginVoiceCore
 
 final class FrameworkSessionTests: XCTestCase {
-    func testCatalogHasSevenEvidenceBasedFrameworksWithQuestions() {
-        XCTAssertEqual(FrameworkCatalog.all.count, 7)
+    func testCatalogHasFourteenEvidenceBasedFrameworksWithQuestions() {
+        XCTAssertEqual(FrameworkCatalog.all.count, 14)
+        XCTAssertEqual(Set(FrameworkCatalog.all.map(\.id)).count, 14)
+        for category in FrameworkCategory.allCases {
+            XCTAssertFalse(FrameworkCatalog.frameworks(in: category).isEmpty)
+        }
         for framework in FrameworkCatalog.all {
             XCTAssertFalse(framework.steps.isEmpty)
+            XCTAssertEqual(Set(framework.steps.map(\.id)).count, framework.steps.count)
             for (offset, step) in framework.steps.enumerated() {
                 XCTAssertEqual(step.stepNumber, offset + 1)
                 XCTAssertGreaterThanOrEqual(step.explorationQuestions.count, 2)

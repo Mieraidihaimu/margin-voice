@@ -32,16 +32,23 @@
 
 Typing out anxious spirals, murky feelings, or half-formed decisions often breaks your train of thought. **MarginVoice** lets you pick a structured cognitive framework and **talk through it step by step** along a visual timeline—answering focused exploration questions out loud while keeping every recording and transcript 100% private on-device.
 
-## Built-In Frameworks (7 Evidence-Based Protocols)
+## Built-In Frameworks (14 Evidence-Based Protocols)
 
 | Category | Framework | Steps | Purpose |
 | :--- | :--- | :--- | :--- |
 | **Worry Management** | **CBT Thought Record** | `Context → Catch → Audit → Reframe → Action` | Interrupt catastrophic spirals by separating objective facts from automatic interpretations. |
 | **Worry Management** | **Decatastrophizing & Control Audit** | `Expose → Calibrate → Resilience → Boundary → Close` | Shrink vague dread into a concrete survival plan and isolate what is within your control. |
+| **Worry Management** | **Cognitive Defusion & Story Stripping** | `Vent → Separate → Defuse → Label → Step` | Dissolve sticky rumination, dread, or shame by separating bare facts from the mind's commentary. |
+| **Stress Reset** | **Somatic Vocal Reset** | `Release → Soften → Tone → Ground` | Down-regulate acute fight-or-flight stress using breath, vocal toning, and physical orientation. |
+| **Stress Reset** | **Midday Overwhelm Triage** | `Unload → Triage → Focus → Move` | Break acute daytime overload by dumping open loops, cutting non-essentials, and picking one move. |
 | **Emotional Discovery** | **RAIN Emotional Check-In** | `Notice → Soften → Explore → Care` | Shift from reactivity to curiosity through mindful recognition, body awareness, and care. |
 | **Emotional Discovery** | **Affect Labeling & Values** | `Name → Pinpoint → Uncover → Align → Commit` | Translate vague frustration into granular emotions, core needs, and values-aligned boundaries. |
+| **Emotional Discovery** | **IFS Parts Unblending** | `Find → Unblend → Listen → Lead` | Dissolve inner conflict or self-criticism by separating from a reactive part and hearing what it protects. |
+| **Emotional Discovery** | **NVC Friction & Self-Empathy** | `Discharge → Strip → Uncover → Ask` | Transform interpersonal anger or resentment into unmet needs and a doable boundary or request. |
 | **Structured Thinking** | **Pre-Mortem & Second-Order** | `Define → Pre-Mortem → Forecast → De-Risk → Decide` | Stress-test decisions before committing by surfacing blind spots and downstream ripples. |
 | **Structured Thinking** | **First Principles Decomposition** | `Problem → Question → Fundamentals → Synthesize` | Strip inherited assumptions down to bedrock truths and rebuild from scratch. |
+| **Structured Thinking** | **10-10-10 Temporal Distancing** | `Frame → Zoom In → Zoom Mid → Zoom Out → Decide` | Break decision paralysis and short-term bias by zooming out across 10 minutes, months, and years. |
+| **Structured Thinking** | **Inversion & Anti-Goal Audit** | `Anchor → Invert → Audit → Eliminate` | Unlock stuck goals or burnout patterns by naming how to guarantee failure and cutting those traps. |
 | **Daily Clarity** | **Evening Brain Dump & Review** | `Unload → Reflect → Contain → Close` | Empty open loops at the end of the day so your nervous system can switch off cleanly. |
 
 ---
@@ -69,7 +76,7 @@ margin-voice/
 ├── MarginVoice.xcodeproj                # Xcode project for MarginVoiceiOS (iPhone & iPad)
 ├── Sources/
 │   ├── MarginVoiceCore/
-│   │   ├── Frameworks/                  # FrameworkCatalog (7 protocols) & models
+│   │   ├── Frameworks/                  # FrameworkCatalog (14 protocols) & models
 │   │   ├── Storage/                     # SQLite migrations (DatabaseManager) & SessionStore
 │   │   ├── Audio/                       # AVAudioEngine 16 kHz capture & macOS global hotkeys
 │   │   ├── Transcription/               # On-device WhisperKit actor

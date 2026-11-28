@@ -171,6 +171,7 @@ struct IOSSettingsSheet: View {
 func iosCategoryAccent(_ category: FrameworkCategory) -> Color {
     switch category {
     case .worryManagement: return .indigo
+    case .stressReset: return .green
     case .emotionalDiscovery: return .teal
     case .structuredThinking: return .orange
     case .dailyClarity: return .purple

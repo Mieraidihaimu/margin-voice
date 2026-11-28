@@ -12,10 +12,17 @@ public enum FrameworkCatalog {
     public static let all: [ThinkingFramework] = [
         cbtThoughtRecord,
         decatastrophizingAudit,
+        cognitiveDefusion,
+        somaticVocalReset,
+        middayOverwhelmTriage,
         rainEmotionalCheckIn,
         affectLabelingValues,
+        ifsPartsUnblending,
+        nvcFrictionSelfEmpathy,
         preMortemSecondOrder,
         firstPrinciples,
+        temporalDistancing101010,
+        inversionAntiGoalAudit,
         eveningBrainDump
     ]
 
@@ -451,6 +458,420 @@ public enum FrameworkCatalog {
                     "How do you want to spend the rest of tonight?"
                 ],
                 articulationCue: "Set one clear anchor for tomorrow, then sign off."
+            )
+        ]
+    )
+
+    // MARK: - 8. Cognitive Defusion & Story Stripping (ACT)
+    public static let cognitiveDefusion = ThinkingFramework(
+        id: "cognitive-defusion",
+        name: "Cognitive Defusion & Story Stripping",
+        category: .worryManagement,
+        purpose: "Dissolve sticky rumination, dread, or shame by separating bare facts from the mind's commentary.",
+        estimatedMinutes: 5,
+        iconName: "quote.bubble",
+        steps: [
+            FrameworkStepTemplate(
+                id: "cd-1",
+                stepNumber: 1,
+                title: "Raw Broadcast",
+                roleBadge: "Vent",
+                explorationQuestions: [
+                    "What is the exact sentence looping in your head right now?",
+                    "If this feeling had a blunt headline, what would it say?"
+                ],
+                articulationCue: "Say the sticky thought or fear out loud exactly as your mind is broadcasting it—no editing."
+            ),
+            FrameworkStepTemplate(
+                id: "cd-2",
+                stepNumber: 2,
+                title: "Fact vs. Story",
+                roleBadge: "Separate",
+                explorationQuestions: [
+                    "What are the bare, undeniable facts a video camera would have recorded?",
+                    "Where does the observable fact end and your mind's story begin?"
+                ],
+                articulationCue: "State only the camera facts first, then name the story layered on top."
+            ),
+            FrameworkStepTemplate(
+                id: "cd-3",
+                stepNumber: 3,
+                title: "Add the Frame",
+                roleBadge: "Defuse",
+                explorationQuestions: [
+                    "How does that sentence sound when you start with 'I'm noticing I'm having the thought that...'?",
+                    "What shifts when you hear it as passing language rather than an order or truth?"
+                ],
+                articulationCue: "Repeat the sticky thought slowly out loud wrapped in: 'I'm noticing I'm having the thought that...'"
+            ),
+            FrameworkStepTemplate(
+                id: "cd-4",
+                stepNumber: 4,
+                title: "Name the Radio",
+                roleBadge: "Label",
+                explorationQuestions: [
+                    "If this mental loop were a familiar radio station (like 'The Failure Radio'), what would you name it?",
+                    "What is your mind trying to protect you from by playing it right now?"
+                ],
+                articulationCue: "Give the loop a short nickname and thank your mind for trying to warn you."
+            ),
+            FrameworkStepTemplate(
+                id: "cd-5",
+                stepNumber: 5,
+                title: "Carry & Move",
+                roleBadge: "Step",
+                explorationQuestions: [
+                    "What matters more to you right now than winning an argument with this thought?",
+                    "What is one small, useful physical step you can take even if the background noise stays on?"
+                ],
+                articulationCue: "Name your next concrete move while letting the thought sit in the passenger seat."
+            )
+        ]
+    )
+
+    // MARK: - 9. Somatic Vocal Reset
+    public static let somaticVocalReset = ThinkingFramework(
+        id: "somatic-vocal-reset",
+        name: "Somatic Vocal Reset",
+        category: .stressReset,
+        purpose: "Down-regulate acute fight-or-flight stress and complete the physical stress cycle using breath, voice, and orientation.",
+        estimatedMinutes: 4,
+        iconName: "wind",
+        steps: [
+            FrameworkStepTemplate(
+                id: "svr-1",
+                stepNumber: 1,
+                title: "Vocal Discharge",
+                roleBadge: "Release",
+                explorationQuestions: [
+                    "What just triggered this surge of tension, adrenaline, or frustration?",
+                    "Where is the activation sitting sharpest in your body right now?"
+                ],
+                articulationCue: "Take two quick inhales through your nose and let out a long, audible sigh twice—then name what spiked your system."
+            ),
+            FrameworkStepTemplate(
+                id: "svr-2",
+                stepNumber: 2,
+                title: "Drop the Armor",
+                roleBadge: "Soften",
+                explorationQuestions: [
+                    "Which muscles (jaw, shoulders, stomach, hands) are bracing that don't need to be tight right now?",
+                    "What changes as you lengthen your exhale and slow your speech?"
+                ],
+                articulationCue: "Unclench your jaw, drop your shoulders, and speak at half your normal speed as you scan your body."
+            ),
+            FrameworkStepTemplate(
+                id: "svr-3",
+                stepNumber: 3,
+                title: "Hum & Vibrate",
+                roleBadge: "Tone",
+                explorationQuestions: [
+                    "How did the tension in your chest or throat respond to 10 seconds of steady humming?",
+                    "Does your mind feel even 10% quieter or steadier afterward?"
+                ],
+                articulationCue: "Hum a low, steady note on a slow exhale for 10 seconds—then describe out loud what shifted."
+            ),
+            FrameworkStepTemplate(
+                id: "svr-4",
+                stepNumber: 4,
+                title: "Orient to Now",
+                roleBadge: "Ground",
+                explorationQuestions: [
+                    "What are three neutral objects you can see right where you are?",
+                    "What is the calmest pace you can move at for the next 15 minutes?"
+                ],
+                articulationCue: "Look around the room, name three neutral objects out loud, and state your pace for the next 15 minutes."
+            )
+        ]
+    )
+
+    // MARK: - 10. Midday Overwhelm Triage
+    public static let middayOverwhelmTriage = ThinkingFramework(
+        id: "midday-overwhelm-triage",
+        name: "Midday Overwhelm Triage",
+        category: .stressReset,
+        purpose: "Break acute daytime overload by rapidly dumping open loops, cutting non-essentials, and locking onto one move.",
+        estimatedMinutes: 4,
+        iconName: "checklist",
+        steps: [
+            FrameworkStepTemplate(
+                id: "mot-1",
+                stepNumber: 1,
+                title: "Rapid Dump",
+                roleBadge: "Unload",
+                explorationQuestions: [
+                    "What tasks, messages, or deadlines are crowding your working memory right now?",
+                    "What feels urgent mostly because it's noisy?"
+                ],
+                articulationCue: "Rapid-fire everything competing for your attention right now without sorting or judging."
+            ),
+            FrameworkStepTemplate(
+                id: "mot-2",
+                stepNumber: 2,
+                title: "Ruthless Cut",
+                roleBadge: "Triage",
+                explorationQuestions: [
+                    "Which items can cleanly move to tomorrow or later this week without real fallout?",
+                    "What can you delegate, say no to, or drop entirely today?"
+                ],
+                articulationCue: "Call out what you are explicitly deferring or cutting from today's plate."
+            ),
+            FrameworkStepTemplate(
+                id: "mot-3",
+                stepNumber: 3,
+                title: "True Bottleneck",
+                roleBadge: "Focus",
+                explorationQuestions: [
+                    "Of what remains, which single item is creating the most drag or unlocking the rest?",
+                    "If you only finish one thing before dinner, which one makes today a win?"
+                ],
+                articulationCue: "Pick the single bottleneck that matters most right now."
+            ),
+            FrameworkStepTemplate(
+                id: "mot-4",
+                stepNumber: 4,
+                title: "Next 15 Minutes",
+                roleBadge: "Move",
+                explorationQuestions: [
+                    "What is the smallest concrete physical action to start that one item?",
+                    "Can you give yourself permission to ignore everything else for the next 15 minutes?"
+                ],
+                articulationCue: "State your next 15-minute action out loud and close the rest out."
+            )
+        ]
+    )
+
+    // MARK: - 11. IFS Parts Unblending
+    public static let ifsPartsUnblending = ThinkingFramework(
+        id: "ifs-parts-unblending",
+        name: "IFS Parts Unblending",
+        category: .emotionalDiscovery,
+        purpose: "Dissolve inner conflict, self-criticism, or procrastination by separating from a reactive part and hearing what it protects.",
+        estimatedMinutes: 6,
+        iconName: "person.2",
+        steps: [
+            FrameworkStepTemplate(
+                id: "ifs-1",
+                stepNumber: 1,
+                title: "Spot the Part",
+                roleBadge: "Find",
+                explorationQuestions: [
+                    "If this reactive feeling or inner voice were a character (like The Critic, The Worrier, or The Avoider), what would you call it?",
+                    "Where do you sense its presence in or around your body?"
+                ],
+                articulationCue: "Describe what's activated as 'a part of me' rather than 'I'—give that part a name."
+            ),
+            FrameworkStepTemplate(
+                id: "ifs-2",
+                stepNumber: 2,
+                title: "Step Back",
+                roleBadge: "Unblend",
+                explorationQuestions: [
+                    "Imagine that part sitting in a chair across from you—how do you feel toward it right now?",
+                    "If you feel annoyed or impatient at it, can you ask that frustrated part to step back for a minute?"
+                ],
+                articulationCue: "Put a little space between you and the part, speaking from curiosity rather than fighting it."
+            ),
+            FrameworkStepTemplate(
+                id: "ifs-3",
+                stepNumber: 3,
+                title: "Hear Its Job",
+                roleBadge: "Listen",
+                explorationQuestions: [
+                    "What is this part afraid would happen if it stopped pushing, worrying, or avoiding?",
+                    "What is it working so hard to protect you from?"
+                ],
+                articulationCue: "Speak directly to the part, ask what it's protecting you from, and voice whatever answer comes up."
+            ),
+            FrameworkStepTemplate(
+                id: "ifs-4",
+                stepNumber: 4,
+                title: "Acknowledge & Lead",
+                roleBadge: "Lead",
+                explorationQuestions: [
+                    "What does this part need to hear from your grounded adult self so it can soften a little?",
+                    "What is one calm choice you can make from that steadier place?"
+                ],
+                articulationCue: "Thank the part out loud for trying to keep you safe, then state how you'll handle things from here."
+            )
+        ]
+    )
+
+    // MARK: - 12. NVC Friction & Self-Empathy
+    public static let nvcFrictionSelfEmpathy = ThinkingFramework(
+        id: "nvc-friction-self-empathy",
+        name: "NVC Friction & Self-Empathy",
+        category: .emotionalDiscovery,
+        purpose: "Transform interpersonal anger, hurt, or resentment into clear unmet needs and a doable boundary or spoken request.",
+        estimatedMinutes: 5,
+        iconName: "bubble.left.and.bubble.right",
+        steps: [
+            FrameworkStepTemplate(
+                id: "nvc-1",
+                stepNumber: 1,
+                title: "Unfiltered Vent",
+                roleBadge: "Discharge",
+                explorationQuestions: [
+                    "What did they do or say that set you off?",
+                    "What is the harsh, unfiltered judgment running in your head about them?"
+                ],
+                articulationCue: "Let the raw interpersonal frustration out for 45 seconds without trying to sound polite or fair."
+            ),
+            FrameworkStepTemplate(
+                id: "nvc-2",
+                stepNumber: 2,
+                title: "Pure Observation",
+                roleBadge: "Strip",
+                explorationQuestions: [
+                    "What were the exact words spoken or actions taken, stripped of labels like 'selfish' or 'careless'?",
+                    "What would a neutral transcript or recording show?"
+                ],
+                articulationCue: "Re-state what happened using only neutral facts—zero mind-reading or character judgments."
+            ),
+            FrameworkStepTemplate(
+                id: "nvc-3",
+                stepNumber: 3,
+                title: "Core Feeling & Need",
+                roleBadge: "Uncover",
+                explorationQuestions: [
+                    "Beneath the anger, are you feeling hurt, drained, anxious, or unappreciated?",
+                    "What universal need—like respect, clarity, predictability, or support—went unmet?"
+                ],
+                articulationCue: "Finish this sentence out loud: 'I feel [emotion] because I need [universal need].'"
+            ),
+            FrameworkStepTemplate(
+                id: "nvc-4",
+                stepNumber: 4,
+                title: "Clean Request",
+                roleBadge: "Ask",
+                explorationQuestions: [
+                    "What specific, doable action from them—or boundary from you—would help meet that need?",
+                    "How can you phrase it out loud as a clear, calm request rather than a demand?"
+                ],
+                articulationCue: "Rehearse saying the concrete request or boundary out loud in a steady tone."
+            )
+        ]
+    )
+
+    // MARK: - 13. 10-10-10 Temporal Distancing
+    public static let temporalDistancing101010 = ThinkingFramework(
+        id: "temporal-distancing-10-10-10",
+        name: "10-10-10 Temporal Distancing",
+        category: .structuredThinking,
+        purpose: "Break decision paralysis and short-term emotional bias by zooming out across three time horizons.",
+        estimatedMinutes: 5,
+        iconName: "clock.badge.checkmark",
+        steps: [
+            FrameworkStepTemplate(
+                id: "td-1",
+                stepNumber: 1,
+                title: "Name the Fork",
+                roleBadge: "Frame",
+                explorationQuestions: [
+                    "What exact choice are you circling around, and what are the main two options?",
+                    "What makes this fork feel heavy or urgent right now?"
+                ],
+                articulationCue: "State the decision in one sentence and name Option A versus Option B."
+            ),
+            FrameworkStepTemplate(
+                id: "td-2",
+                stepNumber: 2,
+                title: "10 Minutes Out",
+                roleBadge: "Zoom In",
+                explorationQuestions: [
+                    "How will you feel 10 minutes after choosing Option A versus Option B?",
+                    "Which option gives short-term comfort, and which triggers immediate awkwardness or effort?"
+                ],
+                articulationCue: "Describe the immediate 10-minute emotional reaction to each choice."
+            ),
+            FrameworkStepTemplate(
+                id: "td-3",
+                stepNumber: 3,
+                title: "10 Months Out",
+                roleBadge: "Zoom Mid",
+                explorationQuestions: [
+                    "Fast-forward 10 months—what are the compounding consequences of each option?",
+                    "Will today's short-term discomfort even register 10 months from now?"
+                ],
+                articulationCue: "Talk through how each path looks 10 months down the road."
+            ),
+            FrameworkStepTemplate(
+                id: "td-4",
+                stepNumber: 4,
+                title: "10 Years Out",
+                roleBadge: "Zoom Out",
+                explorationQuestions: [
+                    "Looking back from 10 years in the future, which choice aligns with the person you respect?",
+                    "Does this decision carry real long-term weight, or is it easily reversible?"
+                ],
+                articulationCue: "Speak from 10 years out—tell your current self what actually matters here."
+            ),
+            FrameworkStepTemplate(
+                id: "td-5",
+                stepNumber: 5,
+                title: "Lock the Call",
+                roleBadge: "Decide",
+                explorationQuestions: [
+                    "Across all three horizons, which option is the clearest call?",
+                    "What is the single smallest action you can take today to commit?"
+                ],
+                articulationCue: "State your decision out loud and name the immediate first step."
+            )
+        ]
+    )
+
+    // MARK: - 14. Inversion & Anti-Goal Audit
+    public static let inversionAntiGoalAudit = ThinkingFramework(
+        id: "inversion-anti-goal-audit",
+        name: "Inversion & Anti-Goal Audit",
+        category: .structuredThinking,
+        purpose: "Unlock stuck goals, habits, or direction by naming how to guarantee failure or burnout—then eliminating those traps.",
+        estimatedMinutes: 5,
+        iconName: "arrow.uturn.backward.circle",
+        steps: [
+            FrameworkStepTemplate(
+                id: "ia-1",
+                stepNumber: 1,
+                title: "Target & Stuck Point",
+                roleBadge: "Anchor",
+                explorationQuestions: [
+                    "What goal, habit, or area of your life feels stalled or frustrating right now?",
+                    "What does doing well here actually require over the next 90 days?"
+                ],
+                articulationCue: "State the area you want to improve and where you keep getting bogged down."
+            ),
+            FrameworkStepTemplate(
+                id: "ia-2",
+                stepNumber: 2,
+                title: "Guarantee Failure",
+                roleBadge: "Invert",
+                explorationQuestions: [
+                    "If you deliberately wanted to guarantee burnout, failure, or regret in 90 days, what would you do every day?",
+                    "Which environments, commitments, or mental habits reliably wreck your momentum?"
+                ],
+                articulationCue: "Flip the problem upside down—list every surefire way to ruin this."
+            ),
+            FrameworkStepTemplate(
+                id: "ia-3",
+                stepNumber: 3,
+                title: "Spot Active Traps",
+                roleBadge: "Audit",
+                explorationQuestions: [
+                    "Which of those failure-guaranteeing behaviors are quietly happening in your week right now?",
+                    "What anti-goal are you accidentally optimizing for?"
+                ],
+                articulationCue: "Call out honestly which traps from your inversion list are already active."
+            ),
+            FrameworkStepTemplate(
+                id: "ia-4",
+                stepNumber: 4,
+                title: "Remove One Trap",
+                roleBadge: "Eliminate",
+                explorationQuestions: [
+                    "What is the single highest-leverage subtraction or guardrail you can put in place today?",
+                    "How will you protect against that trap before adding anything new?"
+                ],
+                articulationCue: "Name the one failure mode you are cutting off today—subtract before you add."
             )
         ]
     )
