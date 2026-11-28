@@ -3,26 +3,26 @@
 	archiveVersion = 1;
 	classes = {
 	};
-	objectVersion = 56;
+	objectVersion = 60;
 	objects = {
 
 /* Begin PBXBuildFile section */
 		A10000010000000000000001 /* MarginVoiceiOSApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000010000000000000001 /* MarginVoiceiOSApp.swift */; };
 		A10000020000000000000001 /* IOSAppState.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000020000000000000001 /* IOSAppState.swift */; };
-		A10000030000000000000001 /* IOSReaderView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000030000000000000001 /* IOSReaderView.swift */; };
+		A10000030000000000000001 /* IOSSessionTimelineView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000030000000000000001 /* IOSSessionTimelineView.swift */; };
 		A10000040000000000000001 /* IOSVoiceBar.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000040000000000000001 /* IOSVoiceBar.swift */; };
-		A10000050000000000000001 /* IOSMarginaliaSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000050000000000000001 /* IOSMarginaliaSheet.swift */; };
-		A10000060000000000000001 /* IOSLibraryAndSheets.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000060000000000000001 /* IOSLibraryAndSheets.swift */; };
+		A10000050000000000000001 /* IOSHistoryTimelineView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000050000000000000001 /* IOSHistoryTimelineView.swift */; };
+		A10000060000000000000001 /* IOSFrameworkPickerAndSheets.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000060000000000000001 /* IOSFrameworkPickerAndSheets.swift */; };
 		A10000100000000000000001 /* MarginVoiceCore in Frameworks */ = {isa = PBXBuildFile; productRef = A60000010000000000000001 /* MarginVoiceCore */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
 		A20000010000000000000001 /* MarginVoiceiOSApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MarginVoiceiOSApp.swift; sourceTree = "<group>"; };
 		A20000020000000000000001 /* IOSAppState.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IOSAppState.swift; sourceTree = "<group>"; };
-		A20000030000000000000001 /* IOSReaderView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IOSReaderView.swift; sourceTree = "<group>"; };
+		A20000030000000000000001 /* IOSSessionTimelineView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IOSSessionTimelineView.swift; sourceTree = "<group>"; };
 		A20000040000000000000001 /* IOSVoiceBar.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IOSVoiceBar.swift; sourceTree = "<group>"; };
-		A20000050000000000000001 /* IOSMarginaliaSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IOSMarginaliaSheet.swift; sourceTree = "<group>"; };
-		A20000060000000000000001 /* IOSLibraryAndSheets.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IOSLibraryAndSheets.swift; sourceTree = "<group>"; };
+		A20000050000000000000001 /* IOSHistoryTimelineView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IOSHistoryTimelineView.swift; sourceTree = "<group>"; };
+		A20000060000000000000001 /* IOSFrameworkPickerAndSheets.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IOSFrameworkPickerAndSheets.swift; sourceTree = "<group>"; };
 		A20000070000000000000001 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		A20000990000000000000001 /* MarginVoiceiOS.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = MarginVoiceiOS.app; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
@@ -42,20 +42,20 @@
 		A40000010000000000000001 = {
 			isa = PBXGroup;
 			children = (
-				A40000020000000000000001 /* MarginVoiceiOS */,
+				A40000020000000000000001 /* iOS/MarginVoiceiOS */,
 				A40000030000000000000001 /* Products */,
 			);
 			sourceTree = "<group>";
 		};
-		A40000020000000000000001 /* MarginVoiceiOS */ = {
+		A40000020000000000000001 /* iOS/MarginVoiceiOS */ = {
 			isa = PBXGroup;
 			children = (
 				A20000010000000000000001 /* MarginVoiceiOSApp.swift */,
 				A20000020000000000000001 /* IOSAppState.swift */,
-				A20000030000000000000001 /* IOSReaderView.swift */,
+				A20000030000000000000001 /* IOSSessionTimelineView.swift */,
 				A20000040000000000000001 /* IOSVoiceBar.swift */,
-				A20000050000000000000001 /* IOSMarginaliaSheet.swift */,
-				A20000060000000000000001 /* IOSLibraryAndSheets.swift */,
+				A20000050000000000000001 /* IOSHistoryTimelineView.swift */,
+				A20000060000000000000001 /* IOSFrameworkPickerAndSheets.swift */,
 				A20000070000000000000001 /* Info.plist */,
 			);
 			path = iOS/MarginVoiceiOS;
@@ -145,10 +145,10 @@
 			files = (
 				A10000010000000000000001 /* MarginVoiceiOSApp.swift in Sources */,
 				A10000020000000000000001 /* IOSAppState.swift in Sources */,
-				A10000030000000000000001 /* IOSReaderView.swift in Sources */,
+				A10000030000000000000001 /* IOSSessionTimelineView.swift in Sources */,
 				A10000040000000000000001 /* IOSVoiceBar.swift in Sources */,
-				A10000050000000000000001 /* IOSMarginaliaSheet.swift in Sources */,
-				A10000060000000000000001 /* IOSLibraryAndSheets.swift in Sources */,
+				A10000050000000000000001 /* IOSHistoryTimelineView.swift in Sources */,
+				A10000060000000000000001 /* IOSFrameworkPickerAndSheets.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -200,6 +200,7 @@
 			buildSettings = {
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = B25LW5K7BX;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = iOS/MarginVoiceiOS/Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
@@ -222,6 +223,7 @@
 			buildSettings = {
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = B25LW5K7BX;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = iOS/MarginVoiceiOS/Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
@@ -265,18 +267,17 @@
 /* Begin XCLocalSwiftPackageReference section */
 		A90000010000000000000001 /* XCLocalSwiftPackageReference "." */ = {
 			isa = XCLocalSwiftPackageReference;
-			relativePath = ".";
+			relativePath = .;
 		};
 /* End XCLocalSwiftPackageReference section */
 
-/* Begin XCSwiftPackagePackageDependency section */
+/* Begin XCSwiftPackageProductDependency section */
 		A60000010000000000000001 /* MarginVoiceCore */ = {
 			isa = XCSwiftPackageProductDependency;
 			package = A90000010000000000000001 /* XCLocalSwiftPackageReference "." */;
 			productName = MarginVoiceCore;
 		};
-/* End XCSwiftPackagePackageDependency section */
-
+/* End XCSwiftPackageProductDependency section */
 	};
 	rootObject = A80000010000000000000001 /* Project object */;
 }

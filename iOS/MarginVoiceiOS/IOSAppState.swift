@@ -4,64 +4,70 @@ import MarginVoiceCore
 import SwiftUI
 import UIKit
 
+enum IOSTab: Hashable {
+    case frameworks
+    case session
+    case history
+}
+
 @MainActor
 final class IOSAppState: NSObject, ObservableObject, AVAudioPlayerDelegate {
     let databaseManager: DatabaseManager
-    let store: MarginaliaStore
-    private let anchorResolver = AnchorResolver()
+    let sessionStore: SessionStore
     private let audioRecorder = AudioRecorder()
     private let transcriber = WhisperTranscriber()
 
-    @Published var documents: [DocumentRecord] = []
-    @Published var currentDocument: DocumentRecord?
-    @Published var blocks: [ReaderBlock] = []
-    @Published var selectedBlockKey: String?
-    @Published var visibleBlockKeys: [String] = []
-    @Published var followScrollAnchor: Bool = true
-    @Published var scrollTargetBlockKey: String?
+    @Published var selectedTab: IOSTab = .frameworks
+    @Published var frameworks: [ThinkingFramework] = FrameworkCatalog.all
+    @Published var timelineSummaries: [SessionTimelineSummary] = []
+    @Published var activeDetail: SessionDetail?
+    @Published var selectedQuestionByStepId: [String: String] = [:]
+    @Published var expandedStepIds: Set<String> = []
+    @Published var historyCategoryFilter: FrameworkCategory?
+    @Published var historyHighReliefOnly: Bool = false
 
-    @Published var anchoredNotes: [AnchoredNote] = []
-    @Published var noteCountsByKey: [String: Int] = [:]
-    @Published var filterNotesToActiveAnchor: Bool = false
+    @Published var pendingFrameworkForStart: ThinkingFramework?
+    @Published var isCompletionCheckInPresented: Bool = false
+    @Published var isSettingsPresented: Bool = false
 
     @Published var isRecording: Bool = false
     @Published var isTranscribing: Bool = false
+    @Published var currentAudioLevel: Float = 0.1
     @Published var waveformLevels: [Float] = Array(repeating: 0.1, count: 20)
     @Published var recordingDuration: TimeInterval = 0
     @Published var whisperState: WhisperPipelineState = .idle
     @Published var selectedModelName: String = "openai_whisper-tiny.en"
     @Published var saveAudioClips: Bool = true
 
-    @Published var isLibraryPresented: Bool = false
-    @Published var isMarginaliaPresented: Bool = false
-    @Published var isPasteSheetPresented: Bool = false
-    @Published var isFileImporterPresented: Bool = false
-    @Published var isSettingsPresented: Bool = false
     @Published var errorMessage: String?
     @Published var statusToast: String?
-    @Published var playingNoteId: String?
+    @Published var playingTakeId: String?
 
     private var recordingTimer: Timer?
     private var recordingStartedAt: Date?
-    private var activeRecordingBlock: ReaderBlock?
+    private var recordingSessionId: String?
+    private var recordingStep: FrameworkStepTemplate?
+    private var recordingPromptQuestion: String?
     private var audioPlayer: AVAudioPlayer?
-    private var pdfSourceURL: URL?
 
-    var activePDFURL: URL? { pdfSourceURL }
-
-    var activeBlock: ReaderBlock? {
-        anchorResolver.resolveActiveBlock(
-            blocks: blocks,
-            selectedBlockKey: selectedBlockKey,
-            visibleBlockKeys: visibleBlockKeys
-        )
+    var currentStep: FrameworkStepTemplate? {
+        guard let detail = activeDetail else { return nil }
+        let idx = min(max(0, detail.session.currentStepIndex), max(0, detail.framework.steps.count - 1))
+        return detail.framework.steps.indices.contains(idx) ? detail.framework.steps[idx] : nil
     }
 
-    var displayedNotes: [AnchoredNote] {
-        guard filterNotesToActiveAnchor, let active = activeBlock else {
-            return anchoredNotes
+    var filteredTimelineSummaries: [SessionTimelineSummary] {
+        timelineSummaries.filter { summary in
+            if let cat = historyCategoryFilter, summary.session.category != cat {
+                return false
+            }
+            if historyHighReliefOnly {
+                guard let delta = summary.session.intensityDelta, delta <= -2 else {
+                    return false
+                }
+            }
+            return true
         }
-        return anchoredNotes.filter { $0.anchor.stableKey == active.stableKey }
     }
 
     override init() {
@@ -72,11 +78,14 @@ final class IOSAppState: NSObject, ObservableObject, AVAudioPlayerDelegate {
             self.databaseManager = try! DatabaseManager(path: nil)
             self.errorMessage = "Using temporary in-memory database: \(error.localizedDescription)"
         }
-        self.store = MarginaliaStore(databaseManager: databaseManager)
+        self.sessionStore = SessionStore(databaseManager: databaseManager)
         super.init()
 
         setupTranscriberCallback()
-        loadInitialDocuments()
+        refreshHistory()
+        if let latest = timelineSummaries.first {
+            openSession(id: latest.session.id, switchToSessionTab: false)
+        }
     }
 
     private func setupTranscriberCallback() {
@@ -90,204 +99,135 @@ final class IOSAppState: NSObject, ObservableObject, AVAudioPlayerDelegate {
         }
     }
 
-    private func loadInitialDocuments() {
+    func refreshHistory() {
         do {
-            documents = try store.fetchDocuments()
-            if let latest = documents.first {
-                try loadExistingDocument(latest)
-            } else {
-                loadSampleArticle()
-            }
+            timelineSummaries = try sessionStore.fetchTimelineSummaries()
         } catch {
-            errorMessage = "Failed to load saved documents: \(error.localizedDescription)"
-            loadSampleArticle()
+            errorMessage = "Could not load sessions: \(error.localizedDescription)"
         }
     }
 
-    func loadSampleArticle() {
-        let sample = """
-        # Reading & Thinking Out Loud on iOS
-
-        Reading long technical essays or PDFs on an iPhone or iPad makes typing marginalia awkward. Holding a button to speak a quick thought keeps you in flow.
-
-        ## Paragraph-Anchored Capture
-
-        Tap any paragraph to lock your active anchor, or leave Follow Scroll enabled so the top visible block stays selected as you read.
-
-        > Great reading tools stay invisible until the exact moment you have something to say.
-
-        ## Private On-Device WhisperKit
-
-        When you release the microphone button, WhisperKit transcribes your recording locally on-device and saves both the text and optional clip in SQLite.
-
-        ## Markdown Export Anywhere
-
-        Tap Marginalia and hit Share Markdown to export your notes grouped by section heading with blockquoted excerpts directly to Files, Obsidian, or AirDrop.
-        """
-        openParsedDocument(
-            DocumentParser.parseText(
-                sample,
-                title: "Reading & Thinking Out Loud on iOS",
-                sourceKind: .markdown
+    func startSession(framework: ThinkingFramework, customTitle: String?, intensityPre: Int?) {
+        do {
+            let session = try sessionStore.createSession(
+                framework: framework,
+                title: customTitle,
+                intensityPre: intensityPre
             )
-        )
+            pendingFrameworkForStart = nil
+            refreshHistory()
+            openSession(id: session.id, switchToSessionTab: true)
+        } catch {
+            errorMessage = "Failed to start session: \(error.localizedDescription)"
+        }
     }
 
-    // MARK: - Document Opening & Importing
-
-    func importFile(from securityScopedURL: URL) {
-        let accessed = securityScopedURL.startAccessingSecurityScopedResource()
-        defer {
-            if accessed {
-                securityScopedURL.stopAccessingSecurityScopedResource()
+    func openSession(id: String, switchToSessionTab: Bool = true) {
+        do {
+            let detail = try sessionStore.fetchSessionDetail(sessionId: id)
+            activeDetail = detail
+            if switchToSessionTab {
+                selectedTab = .session
             }
-        }
-
-        do {
-            let localCopyURL = try copyIntoImportedDocs(securityScopedURL)
-            let parsed = try DocumentParser.parseFile(at: localCopyURL)
-            pdfSourceURL = parsed.sourceKind == .pdf ? localCopyURL : nil
-            openParsedDocument(parsed)
         } catch {
             errorMessage = error.localizedDescription
         }
     }
 
-    func openPastedArticle(title: String, content: String) {
-        pdfSourceURL = nil
-        let parsed = DocumentParser.parseText(
-            content,
-            title: title.isEmpty ? nil : title,
-            sourceKind: .pasted
-        )
-        openParsedDocument(parsed)
-    }
-
-    func selectDocument(_ document: DocumentRecord) {
+    func deleteSession(id: String) {
         do {
-            try loadExistingDocument(document)
-        } catch {
-            errorMessage = error.localizedDescription
-        }
-    }
-
-    func deleteDocument(_ document: DocumentRecord) {
-        do {
-            try store.deleteDocument(documentId: document.id)
-            documents = try store.fetchDocuments()
-            if currentDocument?.id == document.id {
-                if let next = documents.first {
-                    try loadExistingDocument(next)
-                } else {
-                    loadSampleArticle()
+            if let detail = activeDetail, detail.session.id == id {
+                stopPlayback()
+                for take in detail.takes {
+                    if let path = take.audioPath {
+                        try? FileManager.default.removeItem(atPath: path)
+                    }
                 }
+                activeDetail = nil
             }
+            try sessionStore.deleteSession(sessionId: id)
+            refreshHistory()
         } catch {
             errorMessage = error.localizedDescription
         }
     }
 
-    private func loadExistingDocument(_ document: DocumentRecord) throws {
-        if let path = document.filePath, FileManager.default.fileExists(atPath: path) {
-            let url = URL(fileURLWithPath: path)
-            let parsed = try DocumentParser.parseFile(at: url)
-            pdfSourceURL = parsed.sourceKind == .pdf ? url : nil
-            openParsedDocument(parsed)
-            return
-        }
-
-        if let raw = document.rawContent {
-            pdfSourceURL = nil
-            let parsed = DocumentParser.parseText(
-                raw,
-                title: document.title,
-                sourceKind: document.sourceKind,
-                filePath: document.filePath
-            )
-            currentDocument = document
-            blocks = parsed.blocks
-            selectedBlockKey = blocks.first(where: { $0.kind != .heading })?.stableKey ?? blocks.first?.stableKey
-            visibleBlockKeys = selectedBlockKey.map { [$0] } ?? []
-            try refreshNotes()
-        } else {
-            errorMessage = "Source file is missing."
-        }
-    }
-
-    private func openParsedDocument(_ parsed: ParsedDocument) {
+    func selectStep(index: Int) {
+        guard let detail = activeDetail else { return }
+        let clamped = min(max(0, index), detail.framework.steps.count - 1)
         do {
-            let record = try store.upsertDocument(from: parsed)
-            currentDocument = record
-            blocks = parsed.blocks
-            selectedBlockKey = blocks.first(where: { $0.kind != .heading })?.stableKey ?? blocks.first?.stableKey
-            visibleBlockKeys = selectedBlockKey.map { [$0] } ?? []
-            documents = try store.fetchDocuments()
-            try refreshNotes()
+            _ = try sessionStore.updateCurrentStep(sessionId: detail.session.id, stepIndex: clamped)
+            reloadActiveDetail()
+            UIImpactFeedbackGenerator(style: .light).impactOccurred()
         } catch {
-            errorMessage = "Could not open document: \(error.localizedDescription)"
+            errorMessage = error.localizedDescription
         }
     }
 
-    private func copyIntoImportedDocs(_ sourceURL: URL) throws -> URL {
-        let appSupport = try FileManager.default.url(
-            for: .applicationSupportDirectory,
-            in: .userDomainMask,
-            appropriateFor: nil,
-            create: true
-        )
-        let docsDir = appSupport
-            .appendingPathComponent("MarginVoice", isDirectory: true)
-            .appendingPathComponent("ImportedDocs", isDirectory: true)
-        try FileManager.default.createDirectory(at: docsDir, withIntermediateDirectories: true)
-
-        let destination = docsDir.appendingPathComponent(sourceURL.lastPathComponent)
-        if FileManager.default.fileExists(atPath: destination.path) {
-            try FileManager.default.removeItem(at: destination)
+    func nextStep() {
+        guard let detail = activeDetail else { return }
+        let nextIndex = detail.session.currentStepIndex + 1
+        if nextIndex < detail.framework.steps.count {
+            selectStep(index: nextIndex)
+        } else {
+            isCompletionCheckInPresented = true
         }
-        try FileManager.default.copyItem(at: sourceURL, to: destination)
-        return destination
     }
 
-    // MARK: - Anchor Selection
+    func previousStep() {
+        guard let detail = activeDetail else { return }
+        selectStep(index: max(0, detail.session.currentStepIndex - 1))
+    }
 
-    func selectBlock(_ block: ReaderBlock) {
-        selectedBlockKey = block.stableKey
+    func toggleQuestionSelection(_ question: String, forStepId stepId: String) {
+        if selectedQuestionByStepId[stepId] == question {
+            selectedQuestionByStepId.removeValue(forKey: stepId)
+        } else {
+            selectedQuestionByStepId[stepId] = question
+        }
         UIImpactFeedbackGenerator(style: .light).impactOccurred()
     }
 
-    func jumpToAnchor(_ anchor: AnchorRecord) {
-        if let matched = anchorResolver.matchAnchorToBlock(anchor: anchor, in: blocks) {
-            selectedBlockKey = matched.stableKey
-            scrollTargetBlockKey = matched.stableKey
-            isMarginaliaPresented = false
+    func toggleExpandedStep(_ stepId: String) {
+        if expandedStepIds.contains(stepId) {
+            expandedStepIds.remove(stepId)
+        } else {
+            expandedStepIds.insert(stepId)
         }
     }
 
-    func blockDidAppear(_ block: ReaderBlock) {
-        if !visibleBlockKeys.contains(block.stableKey) {
-            visibleBlockKeys.append(block.stableKey)
-        }
-        if followScrollAnchor {
-            updateScrollFocusedAnchor()
-        }
-    }
-
-    func blockDidDisappear(_ block: ReaderBlock) {
-        visibleBlockKeys.removeAll { $0 == block.stableKey }
-        if followScrollAnchor {
-            updateScrollFocusedAnchor()
+    func completeActiveSession(intensityPost: Int?) {
+        guard let session = activeDetail?.session else { return }
+        do {
+            _ = try sessionStore.completeSession(sessionId: session.id, intensityPost: intensityPost)
+            isCompletionCheckInPresented = false
+            reloadActiveDetail()
+            refreshHistory()
+            showToast("Session completed")
+        } catch {
+            errorMessage = error.localizedDescription
         }
     }
 
-    private func updateScrollFocusedAnchor() {
-        let visibleSet = Set(visibleBlockKeys)
-        if let topVisible = blocks.first(where: { visibleSet.contains($0.stableKey) && $0.kind != .heading })
-            ?? blocks.first(where: { visibleSet.contains($0.stableKey) }) {
-            selectedBlockKey = topVisible.stableKey
+    func reopenActiveSession() {
+        guard let session = activeDetail?.session else { return }
+        do {
+            _ = try sessionStore.reopenSession(sessionId: session.id)
+            reloadActiveDetail()
+            refreshHistory()
+        } catch {
+            errorMessage = error.localizedDescription
         }
     }
 
-    // MARK: - Voice Capture & WhisperKit
+    private func reloadActiveDetail() {
+        guard let id = activeDetail?.session.id else { return }
+        if let updated = try? sessionStore.fetchSessionDetail(sessionId: id) {
+            activeDetail = updated
+        }
+    }
+
+    // MARK: - Voice Capture
 
     func toggleRecording() {
         if isRecording {
@@ -297,16 +237,22 @@ final class IOSAppState: NSObject, ObservableObject, AVAudioPlayerDelegate {
         }
     }
 
-    func beginPushToTalk() {
+    func beginPushToTalk(forStep overrideStep: FrameworkStepTemplate? = nil) {
         guard !isRecording, !isTranscribing else { return }
-        guard currentDocument != nil else {
-            errorMessage = "Open or paste an article before recording a note."
+        guard let detail = activeDetail else {
+            errorMessage = "Choose a framework first to start speaking."
             return
         }
-        guard let targetBlock = activeBlock else {
-            errorMessage = "Select a paragraph to anchor this voice note."
+        guard let targetStep = overrideStep ?? currentStep else {
+            errorMessage = "Select a step first."
             return
         }
+
+        if overrideStep != nil, targetStep.stepNumber - 1 != detail.session.currentStepIndex {
+            selectStep(index: targetStep.stepNumber - 1)
+        }
+
+        let chosenQuestion = selectedQuestionByStepId[targetStep.id]
 
         Task { [weak self] in
             guard let self else { return }
@@ -317,19 +263,24 @@ final class IOSAppState: NSObject, ObservableObject, AVAudioPlayerDelegate {
             }
 
             do {
-                self.activeRecordingBlock = targetBlock
+                self.recordingSessionId = detail.session.id
+                self.recordingStep = targetStep
+                self.recordingPromptQuestion = chosenQuestion
                 self.waveformLevels = Array(repeating: 0.1, count: 20)
+                self.currentAudioLevel = 0.1
                 self.recordingDuration = 0
                 self.recordingStartedAt = Date()
 
                 try self.audioRecorder.startRecording { [weak self] level in
                     Task { @MainActor [weak self] in
                         guard let self, self.isRecording else { return }
+                        let clamped = max(0.1, min(1.0, level))
+                        self.currentAudioLevel = clamped
                         var updated = self.waveformLevels
                         if !updated.isEmpty {
                             updated.removeFirst()
                         }
-                        updated.append(max(0.1, min(1.0, level)))
+                        updated.append(clamped)
                         self.waveformLevels = updated
                     }
                 }
@@ -345,7 +296,9 @@ final class IOSAppState: NSObject, ObservableObject, AVAudioPlayerDelegate {
                     }
                 }
             } catch {
-                self.activeRecordingBlock = nil
+                self.recordingSessionId = nil
+                self.recordingStep = nil
+                self.recordingPromptQuestion = nil
                 self.isRecording = false
                 self.errorMessage = "Failed to start recording: \(error.localizedDescription)"
             }
@@ -357,14 +310,19 @@ final class IOSAppState: NSObject, ObservableObject, AVAudioPlayerDelegate {
         recordingTimer?.invalidate()
         recordingTimer = nil
         isRecording = false
+        currentAudioLevel = 0.1
         UIImpactFeedbackGenerator(style: .light).impactOccurred()
 
-        let targetBlock = activeRecordingBlock ?? activeBlock
-        activeRecordingBlock = nil
+        let sessionId = recordingSessionId ?? activeDetail?.session.id
+        let targetStep = recordingStep ?? currentStep
+        let promptQuestion = recordingPromptQuestion
+        recordingSessionId = nil
+        recordingStep = nil
+        recordingPromptQuestion = nil
 
         do {
             let recorded = try audioRecorder.stopRecording(saveClip: saveAudioClips)
-            guard let doc = currentDocument, let block = targetBlock else { return }
+            guard let sessionId, let step = targetStep else { return }
 
             isTranscribing = true
             let modelName = selectedModelName
@@ -376,17 +334,18 @@ final class IOSAppState: NSObject, ObservableObject, AVAudioPlayerDelegate {
                         samples: recorded.samples,
                         modelName: modelName
                     )
-                    _ = try self.store.createNote(
-                        documentId: doc.id,
-                        block: block,
+                    _ = try self.sessionStore.addVoiceTake(
+                        sessionId: sessionId,
+                        step: step,
+                        promptQuestion: promptQuestion,
                         transcript: result.text,
                         audioPath: recorded.audioFileURL?.path,
                         durationSeconds: recorded.durationSeconds,
                         whisperModel: result.model
                     )
-                    try self.refreshNotes()
-                    self.selectedBlockKey = block.stableKey
-                    self.showToast("Saved note on #\(block.index + 1)")
+                    self.reloadActiveDetail()
+                    self.refreshHistory()
+                    self.showToast("Saved on Step \(step.stepNumber)")
                 } catch {
                     self.errorMessage = error.localizedDescription
                 }
@@ -404,45 +363,47 @@ final class IOSAppState: NSObject, ObservableObject, AVAudioPlayerDelegate {
             guard let self else { return }
             do {
                 try await self.transcriber.prepareModel(modelName: model)
-                self.showToast("WhisperKit ready (\(model))")
+                self.showToast("WhisperKit ready")
             } catch {
                 self.errorMessage = "Model load failed: \(error.localizedDescription)"
             }
         }
     }
 
-    // MARK: - Notes & Playback
+    // MARK: - Takes & Playback
 
-    func updateNote(_ note: NoteRecord, transcript: String) {
+    func updateTakeTranscript(_ take: VoiceTake, text: String) {
         do {
-            _ = try store.updateNoteTranscript(noteId: note.id, transcript: transcript)
-            try refreshNotes()
+            _ = try sessionStore.updateVoiceTakeTranscript(takeId: take.id, editedTranscript: text)
+            reloadActiveDetail()
+            refreshHistory()
         } catch {
             errorMessage = error.localizedDescription
         }
     }
 
-    func deleteNote(_ note: NoteRecord) {
+    func deleteTake(_ take: VoiceTake) {
         do {
-            if playingNoteId == note.id {
+            if playingTakeId == take.id {
                 stopPlayback()
             }
-            if let path = note.audioPath {
+            if let path = take.audioPath {
                 try? FileManager.default.removeItem(atPath: path)
             }
-            try store.deleteNote(noteId: note.id)
-            try refreshNotes()
+            try sessionStore.deleteVoiceTake(takeId: take.id)
+            reloadActiveDetail()
+            refreshHistory()
         } catch {
             errorMessage = error.localizedDescription
         }
     }
 
-    func togglePlayback(for note: NoteRecord) {
-        if playingNoteId == note.id {
+    func togglePlayback(for take: VoiceTake) {
+        if playingTakeId == take.id {
             stopPlayback()
             return
         }
-        guard let path = note.audioPath, FileManager.default.fileExists(atPath: path) else {
+        guard let path = take.audioPath, FileManager.default.fileExists(atPath: path) else {
             errorMessage = "Audio clip is unavailable."
             return
         }
@@ -453,7 +414,7 @@ final class IOSAppState: NSObject, ObservableObject, AVAudioPlayerDelegate {
             player.delegate = self
             player.play()
             audioPlayer = player
-            playingNoteId = note.id
+            playingTakeId = take.id
         } catch {
             errorMessage = "Unable to play audio clip: \(error.localizedDescription)"
         }
@@ -462,33 +423,21 @@ final class IOSAppState: NSObject, ObservableObject, AVAudioPlayerDelegate {
     func stopPlayback() {
         audioPlayer?.stop()
         audioPlayer = nil
-        playingNoteId = nil
+        playingTakeId = nil
     }
 
     nonisolated func audioPlayerDidFinishPlaying(_ player: AVAudioPlayer, successfully flag: Bool) {
         Task { @MainActor [weak self] in
-            self?.playingNoteId = nil
+            self?.playingTakeId = nil
             self?.audioPlayer = nil
         }
     }
 
-    private func refreshNotes() throws {
-        guard let doc = currentDocument else {
-            anchoredNotes = []
-            noteCountsByKey = [:]
-            return
-        }
-        anchoredNotes = try store.fetchAnchoredNotes(documentId: doc.id)
-        noteCountsByKey = try store.noteCountsByAnchorKey(documentId: doc.id)
-    }
-
-    // MARK: - Export
-
     func exportMarkdownFileURL() -> URL? {
-        guard let doc = currentDocument else { return nil }
-        let markdown = MarkdownExporter.export(document: doc, anchoredNotes: anchoredNotes)
+        guard let detail = activeDetail else { return nil }
+        let markdown = SessionMarkdownExporter.export(detail: detail)
         let url = FileManager.default.temporaryDirectory
-            .appendingPathComponent(MarkdownExporter.suggestedFilename(for: doc))
+            .appendingPathComponent(SessionMarkdownExporter.suggestedFilename(for: detail.session))
         try? markdown.write(to: url, atomically: true, encoding: .utf8)
         return url
     }

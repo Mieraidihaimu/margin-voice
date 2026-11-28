@@ -17,34 +17,35 @@ struct MarginVoiceApp: App {
     var body: some Scene {
         WindowGroup("MarginVoice") {
             MainContentView(appState: appState)
-                .frame(minWidth: 960, minHeight: 620)
+                .frame(minWidth: 980, minHeight: 640)
         }
         .commands {
             CommandGroup(after: .newItem) {
-                Button("Open Document...") {
-                    appState.openFilePanel()
+                Button("Choose Framework...") {
+                    appState.destination = .frameworks
                 }
-                .keyboardShortcut("o", modifiers: .command)
+                .keyboardShortcut("n", modifiers: .command)
 
-                Button("Paste Article...") {
-                    appState.isPasteSheetPresented = true
+                Button("Longitudinal Timeline") {
+                    appState.destination = .history
                 }
-                .keyboardShortcut("n", modifiers: [.command, .shift])
+                .keyboardShortcut("t", modifiers: [.command, .shift])
 
                 Divider()
 
-                Button("Export Marginalia to Markdown...") {
-                    appState.exportMarkdownPanel()
+                Button("Export Active Session to Markdown...") {
+                    appState.exportActiveSessionMarkdown()
                 }
                 .keyboardShortcut("e", modifiers: [.command, .shift])
-                .disabled(appState.currentDocument == nil)
+                .disabled(appState.activeDetail == nil)
             }
 
             CommandMenu("Voice") {
-                Button(appState.isRecording ? "Stop Recording Note" : "Record Voice Note") {
+                Button(appState.isRecording ? "Stop Speaking" : "Speak Active Step") {
                     appState.toggleRecording()
                 }
                 .keyboardShortcut("r", modifiers: [.command, .shift])
+                .disabled(appState.activeDetail == nil)
 
                 Button("Preload WhisperKit Model") {
                     appState.preloadWhisperModel()
@@ -67,67 +68,43 @@ struct MainContentView: View {
 
     var body: some View {
         NavigationSplitView {
-            librarySidebar
+            sidebar
         } detail: {
-            HStack(spacing: 0) {
-                ReaderView(appState: appState)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-
-                if appState.showSidebar {
-                    Divider()
-                    MarginaliaSidebarView(appState: appState)
+            switch appState.destination {
+            case .frameworks:
+                FrameworkPickerView(appState: appState)
+            case .history:
+                LongitudinalTimelineView(appState: appState)
+            case .session(let id):
+                if appState.activeDetail?.session.id != id {
+                    ProgressView()
+                        .onAppear { appState.openSession(id: id) }
+                } else {
+                    SessionTimelineView(appState: appState)
                 }
             }
         }
         .toolbar {
-            ToolbarItemGroup(placement: .navigation) {
-                Button {
-                    appState.openFilePanel()
-                } label: {
-                    Label("Open", systemImage: "doc")
-                }
-                .help("Open Markdown, plain text, or PDF file")
-
-                Button {
-                    appState.isPasteSheetPresented = true
-                } label: {
-                    Label("Paste", systemImage: "doc.on.clipboard")
-                }
-                .help("Paste article text")
-            }
-
             ToolbarItemGroup(placement: .primaryAction) {
                 Button {
                     appState.toggleRecording()
                 } label: {
                     Label(
-                        appState.isRecording ? "Stop Note" : "Push-to-Talk",
+                        appState.isRecording ? "Stop Speaking" : "Push-to-Talk",
                         systemImage: appState.isRecording ? "stop.circle.fill" : "mic.circle.fill"
                     )
                     .foregroundStyle(appState.isRecording ? Color.red : Color.primary)
                 }
-                .help("Toggle voice recording (or hold Option–Space / Control–Shift–Space globally)")
-                .disabled(appState.isTranscribing)
+                .help("Toggle voice capture on active step (or hold Option–Space / Control–Shift–Space globally)")
+                .disabled(appState.isTranscribing || appState.activeDetail == nil)
 
                 Button {
-                    appState.exportMarkdownPanel()
+                    appState.exportActiveSessionMarkdown()
                 } label: {
                     Label("Export", systemImage: "square.and.arrow.up")
                 }
-                .help("Export anchored marginalia to Markdown")
-                .disabled(appState.currentDocument == nil)
-
-                Button {
-                    appState.showSidebar.toggle()
-                } label: {
-                    Label("Marginalia", systemImage: "sidebar.right")
-                }
-                .help("Toggle marginalia inspector")
-            }
-        }
-        .sheet(isPresented: $appState.isPasteSheetPresented) {
-            PasteArticleSheet { title, content in
-                appState.openPastedArticle(title: title, content: content)
+                .help("Export session timeline to Markdown")
+                .disabled(appState.activeDetail == nil)
             }
         }
         .alert(
@@ -145,41 +122,71 @@ struct MainContentView: View {
         }
     }
 
-    private var librarySidebar: some View {
-        List(selection: Binding(
-            get: { appState.currentDocument?.id },
-            set: { selectedId in
-                if let selectedId, let doc = appState.documents.first(where: { $0.id == selectedId }) {
-                    appState.selectDocument(doc)
+    private var sidebar: some View {
+        List(selection: Binding<MacNavigationDestination?>(
+            get: { appState.destination },
+            set: { newValue in
+                guard let newValue else { return }
+                if case .session(let id) = newValue {
+                    appState.openSession(id: id)
+                } else {
+                    appState.destination = newValue
                 }
             }
         )) {
-            Section("Library") {
-                ForEach(appState.documents) { doc in
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(doc.title)
-                            .font(.subheadline.weight(.medium))
-                            .lineLimit(1)
-                        Text(doc.sourceKind.rawValue.capitalized)
-                            .font(.caption2)
-                            .foregroundStyle(.secondary)
+            Section("Workspace") {
+                Label("Frameworks", systemImage: "square.grid.2x2")
+                    .tag(MacNavigationDestination.frameworks)
+                Label("History & Shifts", systemImage: "chart.xyaxis.line")
+                    .tag(MacNavigationDestination.history)
+            }
+
+            Section("Recent Sessions") {
+                ForEach(appState.timelineSummaries) { summary in
+                    HStack {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(summary.session.title)
+                                .font(.subheadline.weight(.medium))
+                                .lineLimit(1)
+                            HStack(spacing: 6) {
+                                Text(summary.session.frameworkName)
+                                    .font(.caption2)
+                                    .foregroundStyle(.secondary)
+                                    .lineLimit(1)
+                                if let pre = summary.session.intensityPre, let post = summary.session.intensityPost {
+                                    Text("\(pre)→\(post)")
+                                        .font(.caption2.monospacedDigit().weight(.bold))
+                                        .foregroundStyle(post < pre ? .teal : .orange)
+                                }
+                            }
+                        }
+                        Spacer()
                     }
-                    .tag(doc.id)
+                    .tag(MacNavigationDestination.session(summary.session.id))
+                    .contextMenu {
+                        Button("Delete Session", role: .destructive) {
+                            appState.deleteSession(id: summary.session.id)
+                        }
+                    }
                 }
             }
 
-            Section("Hotkeys") {
+            Section("On-Device Voice") {
                 VStack(alignment: .leading, spacing: 4) {
                     Text("Hold Option–Space")
                         .font(.caption.weight(.semibold))
                     Text("or Control–Shift–Space")
                         .font(.caption2)
                         .foregroundStyle(.secondary)
+                    Text(appState.whisperState.statusText)
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                        .padding(.top, 2)
                 }
                 .padding(.vertical, 2)
             }
         }
-        .navigationSplitViewColumnWidth(min: 200, ideal: 230, max: 280)
+        .navigationSplitViewColumnWidth(min: 220, ideal: 250, max: 300)
     }
 }
 

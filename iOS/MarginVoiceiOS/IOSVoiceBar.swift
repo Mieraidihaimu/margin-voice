@@ -15,13 +15,23 @@ struct IOSVoiceBar: View {
                     .transition(.move(edge: .bottom).combined(with: .opacity))
             }
 
-            HStack(spacing: 12) {
-                VStack(alignment: .leading, spacing: 3) {
+            HStack(spacing: 10) {
+                Button {
+                    appState.previousStep()
+                } label: {
+                    Image(systemName: "chevron.left")
+                        .font(.system(size: 14, weight: .semibold))
+                        .frame(width: 32, height: 32)
+                        .background(Color.secondary.opacity(0.14), in: Circle())
+                }
+                .disabled((appState.activeDetail?.session.currentStepIndex ?? 0) == 0 || appState.isRecording)
+
+                VStack(alignment: .leading, spacing: 2) {
                     if appState.isTranscribing {
                         HStack(spacing: 6) {
                             ProgressView()
                                 .controlSize(.small)
-                            Text("Transcribing locally...")
+                            Text("Transcribing...")
                                 .font(.caption.weight(.semibold))
                         }
                     } else if appState.isRecording {
@@ -33,16 +43,19 @@ struct IOSVoiceBar: View {
                                 .font(.caption.weight(.semibold))
                                 .monospacedDigit()
                         }
-                    } else {
-                        Text(holdHintText)
+                    } else if let step = appState.currentStep {
+                        Text("Step \(step.stepNumber): \(step.title)")
                             .font(.caption.weight(.semibold))
                             .lineLimit(1)
+                    } else {
+                        Text("Pick a framework")
+                            .font(.caption.weight(.semibold))
                     }
 
                     if appState.isRecording {
                         waveformBars
-                    } else if let block = appState.activeBlock {
-                        Text("#\(block.index + 1): \(block.excerpt)")
+                    } else if let step = appState.currentStep {
+                        Text(step.articulationCue)
                             .font(.caption2)
                             .foregroundStyle(.secondary)
                             .lineLimit(1)
@@ -51,28 +64,27 @@ struct IOSVoiceBar: View {
 
                 Spacer(minLength: 4)
 
-                // Tap-to-toggle button for hands-free longer notes
+                // Tap-to-toggle hands-free button
                 Button {
                     appState.toggleRecording()
                 } label: {
                     Image(systemName: appState.isRecording ? "stop.fill" : "waveform")
-                        .font(.system(size: 14, weight: .semibold))
-                        .frame(width: 34, height: 34)
+                        .font(.system(size: 13, weight: .semibold))
+                        .frame(width: 32, height: 32)
                         .background(Color.secondary.opacity(0.14), in: Circle())
                 }
-                .disabled(appState.isTranscribing)
-                .accessibilityLabel(appState.isRecording ? "Stop recording" : "Toggle recording")
+                .disabled(appState.isTranscribing || appState.activeDetail == nil)
 
-                // Tactile Hold-to-Talk mic pill
+                // Hold-to-Speak mic pill
                 ZStack {
                     Circle()
                         .fill(appState.isRecording ? Color.red : Color.accentColor)
-                        .frame(width: 48, height: 48)
+                        .frame(width: 46, height: 46)
                         .scaleEffect(isHoldingGesture || appState.isRecording ? 1.08 : 1.0)
                         .animation(.spring(response: 0.2), value: appState.isRecording)
 
                     Image(systemName: appState.isRecording ? "mic.fill" : "mic")
-                        .font(.system(size: 20, weight: .semibold))
+                        .font(.system(size: 19, weight: .semibold))
                         .foregroundStyle(.white)
                 }
                 .gesture(
@@ -92,10 +104,20 @@ struct IOSVoiceBar: View {
                             }
                         }
                 )
-                .accessibilityLabel("Hold to record voice note")
+                .disabled(appState.activeDetail == nil)
+
+                Button {
+                    appState.nextStep()
+                } label: {
+                    Image(systemName: isLastStep ? "checkmark" : "chevron.right")
+                        .font(.system(size: 14, weight: .semibold))
+                        .frame(width: 32, height: 32)
+                        .background(Color.secondary.opacity(0.14), in: Circle())
+                }
+                .disabled(appState.activeDetail == nil || appState.isRecording)
             }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 10)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 9)
             .background(.ultraThickMaterial, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
             .overlay(
                 RoundedRectangle(cornerRadius: 24, style: .continuous)
@@ -105,13 +127,14 @@ struct IOSVoiceBar: View {
                     )
             )
             .shadow(color: .black.opacity(0.16), radius: 14, y: 6)
-            .padding(.horizontal, 14)
+            .padding(.horizontal, 12)
             .padding(.bottom, 8)
         }
     }
 
-    private var holdHintText: String {
-        appState.currentDocument == nil ? "Open an article" : "Hold mic to speak note"
+    private var isLastStep: Bool {
+        guard let detail = appState.activeDetail else { return false }
+        return detail.session.currentStepIndex >= detail.framework.steps.count - 1
     }
 
     private var waveformBars: some View {
@@ -119,11 +142,11 @@ struct IOSVoiceBar: View {
             ForEach(Array(appState.waveformLevels.enumerated()), id: \.offset) { _, level in
                 RoundedRectangle(cornerRadius: 1.5)
                     .fill(Color.red)
-                    .frame(width: 3, height: max(4, CGFloat(level) * 20))
+                    .frame(width: 3, height: max(4, CGFloat(level) * 18))
                     .animation(.easeOut(duration: 0.08), value: level)
             }
         }
-        .frame(height: 20)
+        .frame(height: 18)
     }
 
     private func formattedDuration(_ interval: TimeInterval) -> String {

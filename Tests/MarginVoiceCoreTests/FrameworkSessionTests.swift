@@ -1,0 +1,102 @@
+import Foundation
+import XCTest
+@testable import MarginVoiceCore
+
+final class FrameworkSessionTests: XCTestCase {
+    func testCatalogHasSevenEvidenceBasedFrameworksWithQuestions() {
+        XCTAssertEqual(FrameworkCatalog.all.count, 7)
+        for framework in FrameworkCatalog.all {
+            XCTAssertFalse(framework.steps.isEmpty)
+            for (offset, step) in framework.steps.enumerated() {
+                XCTAssertEqual(step.stepNumber, offset + 1)
+                XCTAssertGreaterThanOrEqual(step.explorationQuestions.count, 2)
+                XCTAssertFalse(step.articulationCue.isEmpty)
+            }
+        }
+    }
+
+    func testSessionStoreMultiTakeWorkflowAndCompletion() throws {
+        let db = try DatabaseManager(path: nil)
+        let store = SessionStore(databaseManager: db)
+        let cbt = FrameworkCatalog.cbtThoughtRecord
+
+        let session = try store.createSession(
+            framework: cbt,
+            title: "Release Anxiety",
+            intensityPre: 8
+        )
+        XCTAssertEqual(session.intensityPre, 8)
+        XCTAssertFalse(session.isCompleted)
+
+        let take1 = try store.addVoiceTake(
+            sessionId: session.id,
+            step: cbt.steps[0],
+            promptQuestion: cbt.steps[0].explorationQuestions[0],
+            transcript: "Got an unexpected bug report right before shipping.",
+            durationSeconds: 5.2,
+            whisperModel: "openai_whisper-base.en"
+        )
+        let take2 = try store.addVoiceTake(
+            sessionId: session.id,
+            step: cbt.steps[0],
+            promptQuestion: nil,
+            transcript: "Actually, only one edge case is affected.",
+            durationSeconds: 3.1,
+            whisperModel: "openai_whisper-base.en"
+        )
+        XCTAssertNotEqual(take1.id, take2.id)
+
+        _ = try store.updateVoiceTakeTranscript(
+            takeId: take2.id,
+            editedTranscript: "Only one narrow edge case is affected."
+        )
+        _ = try store.updateCurrentStep(sessionId: session.id, stepIndex: 4)
+        let completed = try store.completeSession(sessionId: session.id, intensityPost: 4)
+        XCTAssertTrue(completed.isCompleted)
+        XCTAssertEqual(completed.intensityDelta, -4)
+
+        let detail = try store.fetchSessionDetail(sessionId: session.id)
+        XCTAssertEqual(detail.takes(forStepId: cbt.steps[0].id).count, 2)
+        XCTAssertEqual(detail.takes(forStepId: cbt.steps[0].id)[1].editedTranscript, "Only one narrow edge case is affected.")
+        XCTAssertEqual(detail.totalDuration, 8.3, accuracy: 0.01)
+
+        let summaries = try store.fetchTimelineSummaries(category: .worryManagement)
+        XCTAssertEqual(summaries.count, 1)
+        XCTAssertEqual(summaries[0].takeCount, 2)
+
+        try store.deleteVoiceTake(takeId: take1.id)
+        XCTAssertEqual(try store.fetchSessionDetail(sessionId: session.id).takes.count, 1)
+    }
+
+    func testSessionMarkdownExporterProducesFrontmatterAndTakeaway() throws {
+        let db = try DatabaseManager(path: nil)
+        let store = SessionStore(databaseManager: db)
+        let rain = FrameworkCatalog.rainEmotionalCheckIn
+
+        let session = try store.createSession(framework: rain, title: "Afternoon Reset", intensityPre: 7)
+        _ = try store.addVoiceTake(
+            sessionId: session.id,
+            step: rain.steps[0],
+            transcript: "Feeling scattered and tight in my chest.",
+            durationSeconds: 4.0
+        )
+        _ = try store.addVoiceTake(
+            sessionId: session.id,
+            step: rain.steps[3],
+            transcript: "Take a ten minute walk before opening Slack.",
+            durationSeconds: 3.5
+        )
+        _ = try store.completeSession(sessionId: session.id, intensityPost: 3)
+
+        let detail = try store.fetchSessionDetail(sessionId: session.id)
+        let md = SessionMarkdownExporter.export(detail: detail)
+
+        XCTAssertTrue(md.contains("framework: \"RAIN Emotional Check-In\""))
+        XCTAssertTrue(md.contains("intensity_pre: 7"))
+        XCTAssertTrue(md.contains("intensity_post: 3"))
+        XCTAssertTrue(md.contains("intensity_delta: -4"))
+        XCTAssertTrue(md.contains("> **Takeaway (Nurture):** Take a ten minute walk before opening Slack."))
+        XCTAssertTrue(md.contains("## 1. Recognize (Notice)"))
+        XCTAssertTrue(md.contains("## 4. Nurture (Care)"))
+    }
+}

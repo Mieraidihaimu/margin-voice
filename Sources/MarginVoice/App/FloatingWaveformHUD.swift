@@ -16,10 +16,10 @@ public final class FloatingHUDController {
         if panel == nil {
             let hudView = FloatingWaveformPillView(appState: appState)
             let hosting = NSHostingView(rootView: hudView)
-            hosting.frame = NSRect(x: 0, y: 0, width: 380, height: 74)
+            hosting.frame = NSRect(x: 0, y: 0, width: 410, height: 78)
 
             let newPanel = NSPanel(
-                contentRect: NSRect(x: 0, y: 0, width: 380, height: 74),
+                contentRect: NSRect(x: 0, y: 0, width: 410, height: 78),
                 styleMask: [.borderless, .nonactivatingPanel],
                 backing: .buffered,
                 defer: false
@@ -62,9 +62,17 @@ struct FloatingWaveformPillView: View {
 
             VStack(alignment: .leading, spacing: 4) {
                 HStack(spacing: 6) {
-                    Text(appState.isTranscribing ? "Transcribing locally..." : "Listening (Push-to-Talk)")
+                    Text(appState.isTranscribing ? "Transcribing locally..." : "Speaking Step \(appState.currentStep?.stepNumber ?? 1)")
                         .font(.system(size: 12, weight: .semibold))
                         .foregroundStyle(.primary)
+
+                    if let step = appState.currentStep {
+                        Text(step.roleBadge)
+                            .font(.system(size: 10, weight: .semibold))
+                            .padding(.horizontal, 6)
+                            .padding(.vertical, 1.5)
+                            .background(Color.accentColor.opacity(0.15), in: Capsule())
+                    }
 
                     if appState.isRecording {
                         Text(formattedDuration(appState.recordingDuration))
@@ -73,8 +81,8 @@ struct FloatingWaveformPillView: View {
                     }
                 }
 
-                if let block = appState.activeBlock {
-                    Text("Anchor #\(block.index + 1): \(block.excerpt)")
+                if let step = appState.currentStep {
+                    Text(step.articulationCue)
                         .font(.system(size: 11))
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
@@ -90,7 +98,7 @@ struct FloatingWaveformPillView: View {
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 12)
-        .frame(width: 380, height: 74)
+        .frame(width: 410, height: 78)
         .background(.ultraThickMaterial, in: Capsule())
         .overlay(
             Capsule()

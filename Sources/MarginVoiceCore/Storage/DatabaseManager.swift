@@ -100,6 +100,49 @@ public final class DatabaseManager: Sendable {
             try db.create(index: "idx_notes_anchor", on: "notes", columns: ["anchorId"])
         }
 
+        migrator.registerMigration("v2_frameworks") { db in
+            try db.create(table: "thinking_sessions") { t in
+                t.primaryKey("id", .text).notNull()
+                t.column("frameworkId", .text).notNull()
+                t.column("frameworkName", .text).notNull()
+                t.column("category", .text).notNull()
+                t.column("title", .text).notNull()
+                t.column("currentStepIndex", .integer).notNull().defaults(to: 0)
+                t.column("intensityPre", .integer)
+                t.column("intensityPost", .integer)
+                t.column("isCompleted", .boolean).notNull().defaults(to: false)
+                t.column("createdAt", .datetime).notNull()
+                t.column("updatedAt", .datetime).notNull()
+                t.column("completedAt", .datetime)
+            }
+            try db.create(index: "idx_sessions_created", on: "thinking_sessions", columns: ["createdAt"])
+            try db.create(index: "idx_sessions_framework", on: "thinking_sessions", columns: ["frameworkId"])
+
+            try db.create(table: "voice_takes") { t in
+                t.primaryKey("id", .text).notNull()
+                t.column("sessionId", .text)
+                    .notNull()
+                    .references("thinking_sessions", onDelete: .cascade)
+                t.column("stepId", .text).notNull()
+                t.column("stepIndex", .integer).notNull()
+                t.column("stepTitle", .text).notNull()
+                t.column("roleBadge", .text).notNull()
+                t.column("promptQuestion", .text)
+                t.column("rawTranscript", .text).notNull()
+                t.column("editedTranscript", .text).notNull()
+                t.column("audioPath", .text)
+                t.column("durationSeconds", .double).notNull().defaults(to: 0)
+                t.column("whisperModel", .text)
+                t.column("createdAt", .datetime).notNull()
+                t.column("updatedAt", .datetime).notNull()
+            }
+            try db.create(
+                index: "idx_takes_session_step",
+                on: "voice_takes",
+                columns: ["sessionId", "stepIndex", "createdAt"]
+            )
+        }
+
         return migrator
     }
 }

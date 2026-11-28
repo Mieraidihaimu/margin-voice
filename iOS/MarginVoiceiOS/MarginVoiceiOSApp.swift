@@ -1,5 +1,4 @@
 import SwiftUI
-import UniformTypeIdentifiers
 
 @main
 struct MarginVoiceiOSApp: App {
@@ -15,82 +14,65 @@ struct MarginVoiceiOSApp: App {
 struct IOSRootView: View {
     @ObservedObject var appState: IOSAppState
 
-    private var importTypes: [UTType] {
-        var types: [UTType] = [.plainText, .pdf]
-        if let md = UTType(filenameExtension: "md") {
-            types.append(md)
-        }
-        return types
-    }
-
     var body: some View {
-        NavigationStack {
-            ZStack(alignment: .bottom) {
-                IOSReaderView(appState: appState)
-                IOSVoiceBar(appState: appState)
+        TabView(selection: $appState.selectedTab) {
+            NavigationStack {
+                IOSFrameworkPickerView(appState: appState)
+                    .navigationTitle("Frameworks")
+                    .toolbar { settingsToolbarItem }
             }
-            .navigationTitle(appState.currentDocument?.title ?? "MarginVoice")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItemGroup(placement: .topBarLeading) {
-                    Button {
-                        appState.isLibraryPresented = true
-                    } label: {
-                        Image(systemName: "books.vertical")
-                    }
-                    .accessibilityLabel("Library")
+            .tabItem {
+                Label("Frameworks", systemImage: "square.grid.2x2")
+            }
+            .tag(IOSTab.frameworks)
 
-                    Button {
-                        appState.isSettingsPresented = true
-                    } label: {
-                        Image(systemName: "gearshape")
-                    }
-                    .accessibilityLabel("Settings")
+            NavigationStack {
+                ZStack(alignment: .bottom) {
+                    IOSSessionTimelineView(appState: appState)
+                    IOSVoiceBar(appState: appState)
                 }
-
-                ToolbarItemGroup(placement: .topBarTrailing) {
-                    Button {
-                        appState.isMarginaliaPresented = true
-                    } label: {
-                        HStack(spacing: 4) {
-                            Image(systemName: "text.bubble")
-                            if !appState.anchoredNotes.isEmpty {
-                                Text("\(appState.anchoredNotes.count)")
-                                    .font(.caption.weight(.bold))
+                .navigationTitle(appState.activeDetail?.session.title ?? "Session")
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    settingsToolbarItem
+                    ToolbarItem(placement: .topBarTrailing) {
+                        if let exportURL = appState.exportMarkdownFileURL() {
+                            ShareLink(item: exportURL) {
+                                Image(systemName: "square.and.arrow.up")
                             }
                         }
                     }
-                    .accessibilityLabel("Marginalia Notes")
                 }
             }
+            .tabItem {
+                Label("Session", systemImage: "waveform.path")
+            }
+            .tag(IOSTab.session)
+
+            NavigationStack {
+                IOSHistoryTimelineView(appState: appState)
+                    .navigationTitle("Timeline")
+                    .toolbar { settingsToolbarItem }
+            }
+            .tabItem {
+                Label("Timeline", systemImage: "chart.xyaxis.line")
+            }
+            .tag(IOSTab.history)
         }
-        .sheet(isPresented: $appState.isLibraryPresented) {
-            IOSLibrarySheet(appState: appState)
+        .sheet(item: $appState.pendingFrameworkForStart) { framework in
+            IOSStartSessionSheet(framework: framework) { title, preIntensity in
+                appState.startSession(framework: framework, customTitle: title, intensityPre: preIntensity)
+            }
         }
-        .sheet(isPresented: $appState.isMarginaliaPresented) {
-            IOSMarginaliaSheet(appState: appState)
-        }
-        .sheet(isPresented: $appState.isPasteSheetPresented) {
-            IOSPasteArticleSheet { title, content in
-                appState.openPastedArticle(title: title, content: content)
+        .sheet(isPresented: $appState.isCompletionCheckInPresented) {
+            if let detail = appState.activeDetail {
+                IOSCompletionCheckInSheet(detail: detail) { postIntensity in
+                    appState.completeActiveSession(intensityPost: postIntensity)
+                }
             }
         }
         .sheet(isPresented: $appState.isSettingsPresented) {
             IOSSettingsSheet(appState: appState)
-        }
-        .fileImporter(
-            isPresented: $appState.isFileImporterPresented,
-            allowedContentTypes: importTypes,
-            allowsMultipleSelection: false
-        ) { result in
-            switch result {
-            case .success(let urls):
-                if let url = urls.first {
-                    appState.importFile(from: url)
-                }
-            case .failure(let error):
-                appState.errorMessage = error.localizedDescription
-            }
         }
         .alert(
             "MarginVoice",
@@ -104,6 +86,16 @@ struct IOSRootView: View {
             }
         } message: {
             Text(appState.errorMessage ?? "")
+        }
+    }
+
+    private var settingsToolbarItem: some ToolbarContent {
+        ToolbarItem(placement: .topBarLeading) {
+            Button {
+                appState.isSettingsPresented = true
+            } label: {
+                Image(systemName: "gearshape")
+            }
         }
     }
 }
