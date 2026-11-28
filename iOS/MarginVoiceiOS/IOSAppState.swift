@@ -82,9 +82,27 @@ final class IOSAppState: NSObject, ObservableObject, AVAudioPlayerDelegate {
         super.init()
 
         setupTranscriberCallback()
+        if !UserDefaults.standard.bool(forKey: "marginvoice.seededDemoSessions.v1") {
+            if (try? sessionStore.seedDemoSessionsIfEmpty()) == true {
+                UserDefaults.standard.set(true, forKey: "marginvoice.seededDemoSessions.v1")
+            }
+        }
         refreshHistory()
         if let latest = timelineSummaries.first {
             openSession(id: latest.session.id, switchToSessionTab: false)
+        }
+        applyLaunchArguments()
+    }
+
+    private func applyLaunchArguments() {
+        let args = ProcessInfo.processInfo.arguments
+        if let idx = args.firstIndex(of: "--launch-tab"), args.indices.contains(idx + 1) {
+            switch args[idx + 1] {
+            case "frameworks": selectedTab = .frameworks
+            case "session": selectedTab = .session
+            case "history": selectedTab = .history
+            default: break
+            }
         }
     }
 

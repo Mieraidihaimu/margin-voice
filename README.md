@@ -1,22 +1,86 @@
-# MarginVoice
+<p align="center">
+  <img src="docs/screenshots/app-icon.png" width="110" alt="MarginVoice App Icon" style="border-radius: 24px;" />
+</p>
 
-A local-first macOS & iOS voice companion for guided thinking, worry management, and emotional discovery—powered by on-device **WhisperKit** transcription and local **SQLite** (`GRDB`).
+<h1 align="center">MarginVoice</h1>
 
-## Features
+<p align="center">
+  <strong>Local-first macOS &amp; iOS companion for voice-guided thinking, worry management, and emotional discovery.</strong><br/>
+  On-device transcription via <strong>WhisperKit</strong> · Local persistence via <strong>SQLite (GRDB)</strong> · Native <strong>SwiftUI + Swift Charts</strong>
+</p>
 
-- **7 Evidence-Based Frameworks (`Frameworks/`):**
-  - *Worry Management:* **CBT Thought Record**, **Decatastrophizing & Control Audit**
-  - *Emotional Discovery:* **RAIN Emotional Check-In**, **Affect Labeling & Values**
-  - *Structured Thinking:* **Pre-Mortem & Second-Order**, **First Principles Decomposition**
-  - *Daily Clarity:* **Evening Brain Dump & Review**
-- **Step-by-Step Voice Articulation (`Audio/`, `Transcription/`):**
-  - **macOS:** Hold `Option–Space` (or `Control–Shift–Space`) globally or use the toolbar Push-to-Talk button with a floating waveform HUD (`NSPanel`).
-  - **iOS:** Hold the thumb-zone **Mic Pill** (or tap-to-toggle for hands-free speaking) with live waveform bars and haptic feedback.
-  - Append multiple voice takes per step, focus specific exploration questions, edit transcripts inline, and play back optional `.wav` clips.
-- **Timeline Visualizations (`App/`, `iOS/`):**
-  - **Intra-Session Timeline Spine:** Visualizes completed, active (audio-reactive), and upcoming framework steps.
-  - **Longitudinal Timeline & Emotional Shift Chart:** Native `Swift Charts` visualization tracking `Pre → Post` emotional intensity shifts across sessions, filterable by category and relief delta.
-- **Portable Markdown Export (`Export/`):** Exports sessions with YAML frontmatter, exploration prompts, and key takeaways to `.md` files.
+---
+
+## Screenshots
+
+<table>
+  <tr>
+    <td align="center"><strong>1. Frameworks Gallery</strong></td>
+    <td align="center"><strong>2. Step-by-Step Timeline</strong></td>
+    <td align="center"><strong>3. Emotional Shift &amp; History</strong></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/screenshots/ios-frameworks.png" width="260" alt="Frameworks Gallery" /></td>
+    <td align="center"><img src="docs/screenshots/ios-session.png" width="260" alt="Active Session Timeline" /></td>
+    <td align="center"><img src="docs/screenshots/ios-timeline.png" width="260" alt="Longitudinal Timeline and Intensity Shift Chart" /></td>
+  </tr>
+</table>
+
+---
+
+## Why MarginVoice?
+
+Typing out anxious spirals, murky feelings, or half-formed decisions often breaks your train of thought. **MarginVoice** lets you pick a structured cognitive framework and **talk through it step by step** along a visual timeline—answering focused exploration questions out loud while keeping every recording and transcript 100% private on-device.
+
+## Built-In Frameworks (7 Evidence-Based Protocols)
+
+| Category | Framework | Steps | Purpose |
+| :--- | :--- | :--- | :--- |
+| **Worry Management** | **CBT Thought Record** | `Context → Catch → Audit → Reframe → Action` | Interrupt catastrophic spirals by separating objective facts from automatic interpretations. |
+| **Worry Management** | **Decatastrophizing & Control Audit** | `Expose → Calibrate → Resilience → Boundary → Close` | Shrink vague dread into a concrete survival plan and isolate what is within your control. |
+| **Emotional Discovery** | **RAIN Emotional Check-In** | `Notice → Soften → Explore → Care` | Shift from reactivity to curiosity through mindful recognition, body awareness, and care. |
+| **Emotional Discovery** | **Affect Labeling & Values** | `Name → Pinpoint → Uncover → Align → Commit` | Translate vague frustration into granular emotions, core needs, and values-aligned boundaries. |
+| **Structured Thinking** | **Pre-Mortem & Second-Order** | `Define → Pre-Mortem → Forecast → De-Risk → Decide` | Stress-test decisions before committing by surfacing blind spots and downstream ripples. |
+| **Structured Thinking** | **First Principles Decomposition** | `Problem → Question → Fundamentals → Synthesize` | Strip inherited assumptions down to bedrock truths and rebuild from scratch. |
+| **Daily Clarity** | **Evening Brain Dump & Review** | `Unload → Reflect → Contain → Close` | Empty open loops at the end of the day so your nervous system can switch off cleanly. |
+
+---
+
+## Core Capabilities
+
+- **Voice-First Step Articulation:**
+  - **macOS:** Hold `Option–Space` (or `Control–Shift–Space`) globally or use the toolbar toggle to record via `AVAudioEngine` with a floating waveform HUD (`NSPanel`).
+  - **iOS:** Use the thumb-zone **Hold-to-Speak** mic pill (or tap-to-toggle for hands-free speaking) with live audio-reactive timeline nodes and haptic feedback.
+  - Record multiple takes per step, pin specific exploration questions, edit transcripts inline, and play back optional `.wav` clips.
+- **Timeline Visualizations:**
+  - **Intra-Session Spine:** Completed steps collapse into 2-line summaries, the active step pulses with your microphone's live RMS level, and upcoming steps show the remaining arc.
+  - **Longitudinal Shift Chart:** Native `Swift Charts` visualization plotting **Pre → Post** emotional intensity (`1–10`) across sessions, filterable by category and high relief (`Δ ≥ 2`).
+- **100% Local & Exportable:**
+  - On-device **WhisperKit** transcription (`tiny.en`, `base.en`, `small.en`) and local **SQLite** (`GRDB`) storage.
+  - Export any session to structured **Markdown** with YAML frontmatter, key takeaways, exploration prompts, and timestamped voice entries.
+
+---
+
+## Project Layout
+
+```text
+margin-voice/
+├── Package.swift                        # Cross-platform SwiftPM package (macOS 14+ / iOS 17+)
+├── MarginVoice.xcodeproj                # Xcode project for MarginVoiceiOS (iPhone & iPad)
+├── Sources/
+│   ├── MarginVoiceCore/
+│   │   ├── Frameworks/                  # FrameworkCatalog (7 protocols) & models
+│   │   ├── Storage/                     # SQLite migrations (DatabaseManager) & SessionStore
+│   │   ├── Audio/                       # AVAudioEngine 16 kHz capture & macOS global hotkeys
+│   │   ├── Transcription/               # On-device WhisperKit actor
+│   │   └── Export/                      # SessionMarkdownExporter (YAML frontmatter + takeaway)
+│   └── MarginVoice/                     # Native macOS app (AppKit HUD + SwiftUI split timeline)
+├── iOS/MarginVoiceiOS/                  # Native iOS/iPadOS app + Assets.xcassets (AppIcon)
+├── Tests/MarginVoiceCoreTests/          # XCTest suite
+└── docs/screenshots/                    # App icon and simulator screenshots
+```
+
+---
 
 ## Build & Run
 
@@ -28,7 +92,7 @@ swift run MarginVoice
 ```
 
 ### iOS App (iPhone & iPad)
-Open `MarginVoice.xcodeproj` in Xcode, select the **MarginVoiceiOS** scheme, choose an iOS Simulator or device, and press Run (`Cmd+R`), or build via CLI:
+Open `MarginVoice.xcodeproj` in Xcode, select the **MarginVoiceiOS** scheme, choose an iOS Simulator or your device, and press Run (`Cmd+R`), or build via CLI:
 ```bash
 xcodebuild -project MarginVoice.xcodeproj -scheme MarginVoiceiOS -destination 'generic/platform=iOS Simulator' build
 ```

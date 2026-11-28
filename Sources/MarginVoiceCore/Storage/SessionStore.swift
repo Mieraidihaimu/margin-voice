@@ -251,4 +251,147 @@ public final class SessionStore: Sendable {
             }
         }
     }
+
+    /// Seeds realistic sample sessions when the database is empty so users can explore
+    /// the vertical timeline spine and longitudinal intensity shift chart immediately.
+    @discardableResult
+    public func seedDemoSessionsIfEmpty() throws -> Bool {
+        let existingCount = try dbQueue.read { db in
+            try ThinkingSession.fetchCount(db)
+        }
+        guard existingCount == 0 else { return false }
+
+        let now = Date()
+
+        try dbQueue.write { db in
+            // 1. Completed CBT Thought Record (3 days ago, 8 -> 3)
+            let cbt = FrameworkCatalog.cbtThoughtRecord
+            let s1Date = now.addingTimeInterval(-3 * 86_400)
+            let s1 = ThinkingSession(
+                id: "demo-cbt-1",
+                frameworkId: cbt.id,
+                frameworkName: cbt.name,
+                category: cbt.category,
+                title: "Pre-launch deadline anxiety",
+                currentStepIndex: 4,
+                intensityPre: 8,
+                intensityPost: 3,
+                isCompleted: true,
+                createdAt: s1Date,
+                updatedAt: s1Date.addingTimeInterval(360),
+                completedAt: s1Date.addingTimeInterval(360)
+            )
+            try s1.insert(db)
+
+            let s1Takes: [(Int, String, String?, Double)] = [
+                (0, "Got two late-night bug reports right before the beta freeze.", cbt.steps[0].explorationQuestions[0], 7.4),
+                (1, "It feels like the whole release is fragile and people will lose trust.", cbt.steps[1].explorationQuestions[0], 6.1),
+                (2, "Only one non-critical edge case actually reproduces; 95% of tests are green.", cbt.steps[2].explorationQuestions[1], 8.2),
+                (3, "If a teammate showed me this, I'd call it normal pre-launch polish, not failure.", cbt.steps[3].explorationQuestions[0], 7.0),
+                (4, "Fix the single edge case tomorrow morning and ship the beta at noon.", cbt.steps[4].explorationQuestions[0], 5.5)
+            ]
+            for (idx, text, q, dur) in s1Takes {
+                let step = cbt.steps[idx]
+                try VoiceTake(
+                    sessionId: s1.id,
+                    stepId: step.id,
+                    stepIndex: idx,
+                    stepTitle: step.title,
+                    roleBadge: step.roleBadge,
+                    promptQuestion: q,
+                    rawTranscript: text,
+                    editedTranscript: text,
+                    durationSeconds: dur,
+                    whisperModel: "demo",
+                    createdAt: s1Date.addingTimeInterval(Double(idx + 1) * 45),
+                    updatedAt: s1Date.addingTimeInterval(Double(idx + 1) * 45)
+                ).insert(db)
+            }
+
+            // 2. Completed RAIN Emotional Check-In (1 day ago, 7 -> 3)
+            let rain = FrameworkCatalog.rainEmotionalCheckIn
+            let s2Date = now.addingTimeInterval(-1 * 86_400)
+            let s2 = ThinkingSession(
+                id: "demo-rain-1",
+                frameworkId: rain.id,
+                frameworkName: rain.name,
+                category: rain.category,
+                title: "Afternoon overwhelm reset",
+                currentStepIndex: 3,
+                intensityPre: 7,
+                intensityPost: 3,
+                isCompleted: true,
+                createdAt: s2Date,
+                updatedAt: s2Date.addingTimeInterval(240),
+                completedAt: s2Date.addingTimeInterval(240)
+            )
+            try s2.insert(db)
+
+            let s2Takes: [(Int, String, String?, Double)] = [
+                (0, "Restless and stretched thin after four back-to-back calls.", rain.steps[0].explorationQuestions[0], 5.0),
+                (1, "Trying to let the tension sit without immediately opening another tab.", rain.steps[1].explorationQuestions[0], 4.8),
+                (2, "Tight shoulders and shallow breathing—mostly needing unhurried focus time.", rain.steps[2].explorationQuestions[1], 6.4),
+                (3, "Take a 15-minute walk outside before touching messages.", rain.steps[3].explorationQuestions[1], 4.2)
+            ]
+            for (idx, text, q, dur) in s2Takes {
+                let step = rain.steps[idx]
+                try VoiceTake(
+                    sessionId: s2.id,
+                    stepId: step.id,
+                    stepIndex: idx,
+                    stepTitle: step.title,
+                    roleBadge: step.roleBadge,
+                    promptQuestion: q,
+                    rawTranscript: text,
+                    editedTranscript: text,
+                    durationSeconds: dur,
+                    whisperModel: "demo",
+                    createdAt: s2Date.addingTimeInterval(Double(idx + 1) * 40),
+                    updatedAt: s2Date.addingTimeInterval(Double(idx + 1) * 40)
+                ).insert(db)
+            }
+
+            // 3. In-progress Pre-Mortem (today, step 3 active)
+            let pm = FrameworkCatalog.preMortemSecondOrder
+            let s3Date = now.addingTimeInterval(-1800)
+            let s3 = ThinkingSession(
+                id: "demo-pm-1",
+                frameworkId: pm.id,
+                frameworkName: pm.name,
+                category: pm.category,
+                title: "On-device vs cloud sync architecture",
+                currentStepIndex: 2,
+                intensityPre: 6,
+                intensityPost: nil,
+                isCompleted: false,
+                createdAt: s3Date,
+                updatedAt: s3Date.addingTimeInterval(120),
+                completedAt: nil
+            )
+            try s3.insert(db)
+
+            let s3Takes: [(Int, String, String?, Double)] = [
+                (0, "Keep MarginVoice 100% local SQLite + WhisperKit for v1, deferring sync.", pm.steps[0].explorationQuestions[0], 6.5),
+                (1, "If it fails in 6 months, it's because switching between Mac and iPhone felt manual.", pm.steps[1].explorationQuestions[0], 7.1)
+            ]
+            for (idx, text, q, dur) in s3Takes {
+                let step = pm.steps[idx]
+                try VoiceTake(
+                    sessionId: s3.id,
+                    stepId: step.id,
+                    stepIndex: idx,
+                    stepTitle: step.title,
+                    roleBadge: step.roleBadge,
+                    promptQuestion: q,
+                    rawTranscript: text,
+                    editedTranscript: text,
+                    durationSeconds: dur,
+                    whisperModel: "demo",
+                    createdAt: s3Date.addingTimeInterval(Double(idx + 1) * 45),
+                    updatedAt: s3Date.addingTimeInterval(Double(idx + 1) * 45)
+                ).insert(db)
+            }
+        }
+        return true
+    }
 }

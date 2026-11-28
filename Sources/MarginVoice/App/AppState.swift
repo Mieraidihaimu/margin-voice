@@ -91,9 +91,30 @@ public final class AppState: NSObject, ObservableObject, AVAudioPlayerDelegate {
 
         setupTranscriberCallback()
         setupHotkeys()
+        if !UserDefaults.standard.bool(forKey: "marginvoice.seededDemoSessions.v1") {
+            if (try? sessionStore.seedDemoSessionsIfEmpty()) == true {
+                UserDefaults.standard.set(true, forKey: "marginvoice.seededDemoSessions.v1")
+            }
+        }
         refreshHistory()
         if let latest = timelineSummaries.first {
             openSession(id: latest.session.id)
+        }
+        applyLaunchArguments()
+    }
+
+    private func applyLaunchArguments() {
+        let args = ProcessInfo.processInfo.arguments
+        if let idx = args.firstIndex(of: "--launch-view"), args.indices.contains(idx + 1) {
+            switch args[idx + 1] {
+            case "frameworks": destination = .frameworks
+            case "history": destination = .history
+            case "session":
+                if let first = timelineSummaries.first {
+                    openSession(id: first.session.id)
+                }
+            default: break
+            }
         }
     }
 

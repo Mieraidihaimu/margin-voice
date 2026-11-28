@@ -13,6 +13,7 @@
 		A10000040000000000000001 /* IOSVoiceBar.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000040000000000000001 /* IOSVoiceBar.swift */; };
 		A10000050000000000000001 /* IOSHistoryTimelineView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000050000000000000001 /* IOSHistoryTimelineView.swift */; };
 		A10000060000000000000001 /* IOSFrameworkPickerAndSheets.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000060000000000000001 /* IOSFrameworkPickerAndSheets.swift */; };
+		A10000080000000000000001 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = A20000080000000000000001 /* Assets.xcassets */; };
 		A10000100000000000000001 /* MarginVoiceCore in Frameworks */ = {isa = PBXBuildFile; productRef = A60000010000000000000001 /* MarginVoiceCore */; };
 /* End PBXBuildFile section */
 
@@ -24,6 +25,7 @@
 		A20000050000000000000001 /* IOSHistoryTimelineView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IOSHistoryTimelineView.swift; sourceTree = "<group>"; };
 		A20000060000000000000001 /* IOSFrameworkPickerAndSheets.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IOSFrameworkPickerAndSheets.swift; sourceTree = "<group>"; };
 		A20000070000000000000001 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		A20000080000000000000001 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		A20000990000000000000001 /* MarginVoiceiOS.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = MarginVoiceiOS.app; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
@@ -57,6 +59,7 @@
 				A20000050000000000000001 /* IOSHistoryTimelineView.swift */,
 				A20000060000000000000001 /* IOSFrameworkPickerAndSheets.swift */,
 				A20000070000000000000001 /* Info.plist */,
+				A20000080000000000000001 /* Assets.xcassets */,
 			);
 			path = iOS/MarginVoiceiOS;
 			sourceTree = "<group>";
@@ -133,6 +136,7 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				A10000080000000000000001 /* Assets.xcassets in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -198,6 +202,7 @@
 		A71000030000000000000001 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = B25LW5K7BX;
@@ -221,6 +226,7 @@
 		A71000040000000000000001 /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = B25LW5K7BX;

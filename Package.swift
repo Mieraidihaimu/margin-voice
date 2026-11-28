@@ -39,6 +39,9 @@ let package = Package(
                 "MarginVoiceCore"
             ],
             path: "Sources/MarginVoice",
+            resources: [
+                .process("Resources")
+            ],
             swiftSettings: [
                 .swiftLanguageMode(.v5)
             ]
