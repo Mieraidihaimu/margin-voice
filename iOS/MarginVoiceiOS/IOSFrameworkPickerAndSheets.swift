@@ -73,26 +73,40 @@ struct IOSCompletionCheckInSheet: View {
     @State private var postIntensity: Double = 4
 
     var body: some View {
-        NavigationStack {
+        let style = detail.framework.category.checkInStyle
+        return NavigationStack {
             Form {
                 Section("Closure") {
                     if let pre = detail.session.intensityPre {
-                        Text("Started at \(pre)/10. Where is your intensity right now?")
+                        Text(style == .clarity
+                             ? "Started at \(pre)/10. Where is your idea clarity right now?"
+                             : "Started at \(pre)/10. Where is your intensity right now?")
                             .font(.subheadline)
                             .foregroundStyle(.secondary)
                     } else {
-                        Text("How settled or intense do you feel after stepping through \(detail.framework.name)?")
+                        Text(style == .clarity
+                             ? "How crisp and actionable does your idea feel after stepping through \(detail.framework.name)?"
+                             : "How settled or intense do you feel after stepping through \(detail.framework.name)?")
                             .font(.subheadline)
                             .foregroundStyle(.secondary)
                     }
                     HStack {
-                        Text("Post Intensity")
+                        Text("Post \(style.metricName)")
                         Spacer()
                         Text("\(Int(postIntensity))/10")
                             .monospacedDigit()
                             .bold()
                     }
                     Slider(value: $postIntensity, in: 1...10, step: 1)
+                    HStack {
+                        Text("1 \(style.lowAnchor)")
+                        Spacer()
+                        Text("5 \(style.midAnchor)")
+                        Spacer()
+                        Text("10 \(style.highAnchor)")
+                    }
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
                 }
 
                 Section {
@@ -118,9 +132,8 @@ struct IOSCompletionCheckInSheet: View {
                 }
             }
             .onAppear {
-                if let pre = detail.session.intensityPre {
-                    postIntensity = Double(max(1, pre - 2))
-                }
+                let style = detail.framework.category.checkInStyle
+                postIntensity = Double(style.defaultPostRating(fromPre: detail.session.intensityPre))
             }
         }
     }
@@ -174,6 +187,7 @@ func iosCategoryAccent(_ category: FrameworkCategory) -> Color {
     case .stressReset: return .green
     case .emotionalDiscovery: return .teal
     case .structuredThinking: return .orange
+    case .ideaExploration: return .pink
     case .dailyClarity: return .purple
     }
 }

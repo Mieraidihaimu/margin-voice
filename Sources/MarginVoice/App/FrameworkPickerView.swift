@@ -128,6 +128,7 @@ func categoryAccent(_ category: FrameworkCategory) -> Color {
     case .stressReset: return .green
     case .emotionalDiscovery: return .teal
     case .structuredThinking: return .orange
+    case .ideaExploration: return .pink
     case .dailyClarity: return .purple
     }
 }

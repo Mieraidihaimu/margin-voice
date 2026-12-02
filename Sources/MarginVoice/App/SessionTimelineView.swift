@@ -245,20 +245,22 @@ struct SessionTimelineView: View {
                         .padding(.vertical, 2)
                         .background(accent.opacity(0.14), in: Capsule())
 
+                    let style = detail.framework.category.checkInStyle
                     if let pre = detail.session.intensityPre, let post = detail.session.intensityPost {
                         let delta = post - pre
-                        Text("Intensity: \(pre) → \(post) (\(delta <= 0 ? "\(delta)" : "+\(delta)"))")
+                        let improved = style.isPositiveShift(pre: pre, post: post)
+                        Text("\(style.metricName): \(pre) → \(post) (\(delta <= 0 ? "\(delta)" : "+\(delta)"))")
                             .font(.caption.weight(.medium))
-                            .foregroundStyle(delta < 0 ? Color.teal : Color.secondary)
+                            .foregroundStyle(improved ? Color.teal : Color.secondary)
                     } else {
                         Menu {
                             ForEach(1...10, id: \.self) { level in
-                                Button("Start Intensity: \(level)/10") {
+                                Button("Start \(style.metricName): \(level)/10") {
                                     appState.updatePreIntensity(level)
                                 }
                             }
                         } label: {
-                            Text(detail.session.intensityPre.map { "Start: \($0)/10" } ?? "+ Start Intensity")
+                            Text(detail.session.intensityPre.map { "Start: \($0)/10" } ?? "+ Start \(style.metricName)")
                                 .font(.caption)
                         }
                         .menuStyle(.borderlessButton)
@@ -649,23 +651,28 @@ private struct CompletionCheckInSheet: View {
     @State private var postIntensity: Double = 4
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 18) {
+        let style = detail.framework.category.checkInStyle
+        return VStack(alignment: .leading, spacing: 18) {
             Text("Session Check-In & Closure")
                 .font(.title3.weight(.semibold))
 
             if let pre = detail.session.intensityPre {
-                Text("You started at intensity \(pre)/10. How strong is the feeling or tension right now?")
+                Text(style == .clarity
+                     ? "You started at clarity \(pre)/10. How crisp and actionable does the idea feel right now?"
+                     : "You started at intensity \(pre)/10. How strong is the feeling or tension right now?")
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
             } else {
-                Text("How calm or intense do you feel after articulating through \(detail.framework.name)?")
+                Text(style == .clarity
+                     ? "How crisp and actionable does your idea feel after stepping through \(detail.framework.name)?"
+                     : "How calm or intense do you feel after articulating through \(detail.framework.name)?")
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
             }
 
             VStack(spacing: 6) {
                 HStack {
-                    Text("Current Intensity")
+                    Text("Current \(style.metricName)")
                         .font(.subheadline.weight(.medium))
                     Spacer()
                     Text("\(Int(postIntensity))/10")
@@ -674,11 +681,11 @@ private struct CompletionCheckInSheet: View {
                 }
                 Slider(value: $postIntensity, in: 1...10, step: 1)
                 HStack {
-                    Text("1 Calm")
+                    Text("1 \(style.lowAnchor)")
                     Spacer()
-                    Text("5 Moderate")
+                    Text("5 \(style.midAnchor)")
                     Spacer()
-                    Text("10 Intense")
+                    Text("10 \(style.highAnchor)")
                 }
                 .font(.caption2)
                 .foregroundStyle(.secondary)
@@ -708,9 +715,7 @@ private struct CompletionCheckInSheet: View {
         .padding(22)
         .frame(width: 440)
         .onAppear {
-            if let pre = detail.session.intensityPre {
-                postIntensity = Double(max(1, pre - 2))
-            }
+            postIntensity = Double(style.defaultPostRating(fromPre: detail.session.intensityPre))
         }
     }
 }

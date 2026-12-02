@@ -23,6 +23,10 @@ public enum FrameworkCatalog {
         firstPrinciples,
         temporalDistancing101010,
         inversionAntiGoalAudit,
+        seedUnpacking,
+        lateralCollision,
+        thesisSteelmanCritique,
+        minimumViableBet,
         eveningBrainDump
     ]
 
@@ -872,6 +876,252 @@ public enum FrameworkCatalog {
                     "How will you protect against that trap before adding anything new?"
                 ],
                 articulationCue: "Name the one failure mode you are cutting off today—subtract before you add."
+            )
+        ]
+    )
+
+    // MARK: - 15. Seed Unpacking
+    public static let seedUnpacking = ThinkingFramework(
+        id: "seed-unpacking",
+        name: "Seed Unpacking",
+        category: .ideaExploration,
+        purpose: "Turn a half-formed hunch or passing observation into a concrete, articulated idea with clear edges.",
+        estimatedMinutes: 6,
+        iconName: "lightbulb",
+        steps: [
+            FrameworkStepTemplate(
+                id: "su-1",
+                stepNumber: 1,
+                title: "The Raw Spark",
+                roleBadge: "Capture",
+                explorationQuestions: [
+                    "What exact moment, frustration, or observation triggered this idea?",
+                    "If you had to explain the hunch to a friend in two rough sentences, what is it?"
+                ],
+                articulationCue: "Speak messily without editing—capture the raw intuition before trying to sound smart."
+            ),
+            FrameworkStepTemplate(
+                id: "su-2",
+                stepNumber: 2,
+                title: "The Hidden Tension",
+                roleBadge: "Friction",
+                explorationQuestions: [
+                    "What is broken, tedious, or unnecessarily complicated in how this works today?",
+                    "Why does this bother you specifically—what personal standard or taste is it violating?"
+                ],
+                articulationCue: "Name the friction with one concrete example rather than abstract complaints."
+            ),
+            FrameworkStepTemplate(
+                id: "su-3",
+                stepNumber: 3,
+                title: "Shape & Boundaries",
+                roleBadge: "Scope",
+                explorationQuestions: [
+                    "What form does this naturally want to take—a tool, essay, workflow, or experiment?",
+                    "What is this idea explicitly NOT trying to be?"
+                ],
+                articulationCue: "Draw a hard fence in one crisp sentence aloud: \"It is X, not Y.\""
+            ),
+            FrameworkStepTemplate(
+                id: "su-4",
+                stepNumber: 4,
+                title: "The Pull Test",
+                roleBadge: "Signal",
+                explorationQuestions: [
+                    "If this already existed tomorrow, how would it tangibly change your week?",
+                    "What single unanswered question makes you want to keep poking at it?"
+                ],
+                articulationCue: "Close by naming the one thread worth pulling next—or admit aloud if the spark already faded."
+            )
+        ]
+    )
+
+    // MARK: - 16. Lateral Collision
+    public static let lateralCollision = ThinkingFramework(
+        id: "lateral-collision",
+        name: "Lateral Collision",
+        category: .ideaExploration,
+        purpose: "Push past the first obvious version of an idea using cross-domain analogies, radical constraints, and opinionated edges.",
+        estimatedMinutes: 10,
+        iconName: "shuffle",
+        steps: [
+            FrameworkStepTemplate(
+                id: "lc-1",
+                stepNumber: 1,
+                title: "The Default Version",
+                roleBadge: "Baseline",
+                explorationQuestions: [
+                    "What is the most predictable version of this idea that anyone would pitch first?",
+                    "What unspoken convention or habit is baked right into that default?"
+                ],
+                articulationCue: "State the cliché version plainly so you have something concrete to push away from."
+            ),
+            FrameworkStepTemplate(
+                id: "lc-2",
+                stepNumber: 2,
+                title: "Cross-Domain Borrowing",
+                roleBadge: "Analogy",
+                explorationQuestions: [
+                    "How does an unrelated field—like architecture, cooking, aviation, or music—solve an analogous problem?",
+                    "What single mechanic from that world would feel surprising if transplanted here?"
+                ],
+                articulationCue: "Riff aloud through two or three unrelated domains until one analogy sparks real curiosity."
+            ),
+            FrameworkStepTemplate(
+                id: "lc-3",
+                stepNumber: 3,
+                title: "The Extreme Constraint",
+                roleBadge: "Flip",
+                explorationQuestions: [
+                    "What would this become if you had to cut its size, time, or interface by 90%?",
+                    "What happens if you invert one sacred assumption—offline-only, voice-only, single-player, or zero-config?"
+                ],
+                articulationCue: "Commit to one tight constraint and describe how the idea mutates to survive inside it."
+            ),
+            FrameworkStepTemplate(
+                id: "lc-4",
+                stepNumber: 4,
+                title: "The Uncomfortable Variant",
+                roleBadge: "Edge",
+                explorationQuestions: [
+                    "What version of this idea feels slightly too weird, narrow, or opinionated to pitch casually?",
+                    "Who is the exact kind of person who would love that opinionated version obsessively?"
+                ],
+                articulationCue: "Say the polarizing version out loud without hedging or softening it for a broad audience."
+            ),
+            FrameworkStepTemplate(
+                id: "lc-5",
+                stepNumber: 5,
+                title: "The Recombination",
+                roleBadge: "Synthesize",
+                explorationQuestions: [
+                    "Which unexpected piece from the last three steps actually made the core idea sharper?",
+                    "How does your upgraded concept sound now compared to the default in Step 1?"
+                ],
+                articulationCue: "Deliver a clean 30-second pitch of the mutated idea as if introducing it fresh."
+            )
+        ]
+    )
+
+    // MARK: - 17. Thesis & Steelman Critique
+    public static let thesisSteelmanCritique = ThinkingFramework(
+        id: "thesis-steelman-critique",
+        name: "Thesis & Steelman Critique",
+        category: .ideaExploration,
+        purpose: "Stress-test an argument or product bet by articulating its boldest claim and voicing the sharpest possible counter-case.",
+        estimatedMinutes: 10,
+        iconName: "text.magnifyingglass",
+        steps: [
+            FrameworkStepTemplate(
+                id: "tsc-1",
+                stepNumber: 1,
+                title: "The Sharp Claim",
+                roleBadge: "Thesis",
+                explorationQuestions: [
+                    "What is the single non-obvious claim or bet at the heart of this idea?",
+                    "What would a smart, reasonable person currently believe that contradicts it?"
+                ],
+                articulationCue: "State your thesis as a falsifiable claim—drop hedges like \"might\" or \"could possibly.\""
+            ),
+            FrameworkStepTemplate(
+                id: "tsc-2",
+                stepNumber: 2,
+                title: "Load-Bearing Premise",
+                roleBadge: "Premise",
+                explorationQuestions: [
+                    "What single thing MUST be true for this entire idea to matter?",
+                    "Are you assuming that from direct experience, or because you want it to be true?"
+                ],
+                articulationCue: "Isolate the one premise that, if disproven, causes the rest of the idea to collapse."
+            ),
+            FrameworkStepTemplate(
+                id: "tsc-3",
+                stepNumber: 3,
+                title: "The Smartest Skeptic",
+                roleBadge: "Steelman",
+                explorationQuestions: [
+                    "If the sharpest critic you respect dismantled this fairly, what would their strongest point be?",
+                    "Which blind spot have you been glossing over because you like the concept?"
+                ],
+                articulationCue: "Switch personas—speak as the skeptic for 60 seconds without rushing to defend yourself."
+            ),
+            FrameworkStepTemplate(
+                id: "tsc-4",
+                stepNumber: 4,
+                title: "Revision & Defense",
+                roleBadge: "Refine",
+                explorationQuestions: [
+                    "Which part of the skeptic's critique is genuinely right and forces you to narrow or reshape the idea?",
+                    "What part of your original thesis stands even stronger after taking that hit?"
+                ],
+                articulationCue: "Concede aloud what the skeptic won, then restate the surviving core with tighter precision."
+            ),
+            FrameworkStepTemplate(
+                id: "tsc-5",
+                stepNumber: 5,
+                title: "The Disproof Signal",
+                roleBadge: "Evidence",
+                explorationQuestions: [
+                    "What concrete observation would convince you to drop this idea entirely?",
+                    "What is the fastest way to collide with reality on your load-bearing premise?"
+                ],
+                articulationCue: "Name one observable test—not a gut feeling—that separates a real insight from wishful thinking."
+            )
+        ]
+    )
+
+    // MARK: - 18. Minimum Viable Bet
+    public static let minimumViableBet = ThinkingFramework(
+        id: "minimum-viable-bet",
+        name: "Minimum Viable Bet",
+        category: .ideaExploration,
+        purpose: "Shrink a sprawling concept into the smallest tangible prototype, draft, or experiment you can ship and learn from quickly.",
+        estimatedMinutes: 8,
+        iconName: "hammer",
+        steps: [
+            FrameworkStepTemplate(
+                id: "mvb-1",
+                stepNumber: 1,
+                title: "The Core Moment",
+                roleBadge: "Essence",
+                explorationQuestions: [
+                    "Strip away every nice-to-have—what is the single interaction, paragraph, or moment where the value clicks?",
+                    "If only that one piece worked and everything else was manual or ugly, would it still prove the point?"
+                ],
+                articulationCue: "Describe that single core moment in present tense, like narrating a 15-second demo."
+            ),
+            FrameworkStepTemplate(
+                id: "mvb-2",
+                stepNumber: 2,
+                title: "Ruthless Scope Cut",
+                roleBadge: "Trim",
+                explorationQuestions: [
+                    "What tempting polish, settings, or edge cases are you pretending you need in version one?",
+                    "What actually breaks if you defer all of them until after your first real test?"
+                ],
+                articulationCue: "Name at least three things aloud that you are explicitly refusing to build in this pass."
+            ),
+            FrameworkStepTemplate(
+                id: "mvb-3",
+                stepNumber: 3,
+                title: "The Time-Boxed Artifact",
+                roleBadge: "Build",
+                explorationQuestions: [
+                    "What concrete artifact—a rough prototype, outline, script, or mock—can you finish in one focused block?",
+                    "What does \"done enough to learn from\" look like for this artifact?"
+                ],
+                articulationCue: "State the exact deliverable and a hard time box, such as two hours or one evening."
+            ),
+            FrameworkStepTemplate(
+                id: "mvb-4",
+                stepNumber: 4,
+                title: "First Concrete Move",
+                roleBadge: "Commit",
+                explorationQuestions: [
+                    "What is the literal 10-minute starting action that breaks inertia?",
+                    "When will you start it, and what form of productive procrastination might pull you off track?"
+                ],
+                articulationCue: "End with a crisp commitment: the exact first physical step and when it happens."
             )
         ]
     )

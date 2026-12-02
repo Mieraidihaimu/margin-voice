@@ -215,10 +215,41 @@ public final class SessionStore: Sendable {
             )
             try take.insert(db)
 
+            if step.stepNumber == 1,
+               session.category == .ideaExploration,
+               session.title.hasPrefix("\(session.frameworkName) · "),
+               let autoTitle = Self.workingSeedTitle(from: trimmed) {
+                session.title = autoTitle
+            }
+
             session.updatedAt = now
             try session.update(db)
             return take
         }
+    }
+
+    private static func workingSeedTitle(from transcript: String) -> String? {
+        let normalized = transcript
+            .components(separatedBy: .whitespacesAndNewlines)
+            .filter { !$0.isEmpty }
+            .joined(separator: " ")
+        guard !normalized.isEmpty else { return nil }
+
+        let firstSentence = normalized
+            .split(whereSeparator: { $0 == "." || $0 == "!" || $0 == "?" || $0 == "\n" })
+            .first
+            .map(String.init)?
+            .trimmingCharacters(in: .whitespacesAndNewlines) ?? normalized
+
+        let maxLength = 56
+        if firstSentence.count <= maxLength {
+            return firstSentence
+        }
+        let cutoff = firstSentence.prefix(maxLength)
+        if let lastSpace = cutoff.lastIndex(of: " ") {
+            return String(cutoff[..<lastSpace]).trimmingCharacters(in: .punctuationCharacters) + "…"
+        }
+        return String(cutoff).trimmingCharacters(in: .punctuationCharacters) + "…"
     }
 
     public func updateVoiceTakeTranscript(takeId: String, editedTranscript: String) throws -> VoiceTake {
@@ -406,6 +437,49 @@ public final class SessionStore: Sendable {
                     whisperModel: "demo",
                     createdAt: s3Date.addingTimeInterval(Double(idx + 1) * 45),
                     updatedAt: s3Date.addingTimeInterval(Double(idx + 1) * 45)
+                ).insert(db)
+            }
+
+            // 4. Completed Seed Unpacking (2 days ago, clarity 3 -> 8)
+            let seed = FrameworkCatalog.seedUnpacking
+            let s4Date = now.addingTimeInterval(-2 * 86_400)
+            let s4 = ThinkingSession(
+                id: "demo-seed-1",
+                frameworkId: seed.id,
+                frameworkName: seed.name,
+                category: seed.category,
+                title: "Offline-first voice diffing for notes",
+                currentStepIndex: 3,
+                intensityPre: 3,
+                intensityPost: 8,
+                isCompleted: true,
+                createdAt: s4Date,
+                updatedAt: s4Date.addingTimeInterval(300),
+                completedAt: s4Date.addingTimeInterval(300)
+            )
+            try s4.insert(db)
+
+            let s4Takes: [(Int, String, String?, Double)] = [
+                (0, "What if MarginVoice showed how your spoken thesis evolved across takes instead of replacing old drafts?", seed.steps[0].explorationQuestions[0], 6.2),
+                (1, "Right now re-recording or editing a note erases the messy middle where the best insights happened.", seed.steps[1].explorationQuestions[0], 5.8),
+                (2, "It is a lightweight chronological take history per step, not a heavy git-style merge UI.", seed.steps[2].explorationQuestions[1], 5.1),
+                (3, "Test appending timestamped takes on a single framework step and inspect the exported Markdown flow.", seed.steps[3].explorationQuestions[1], 4.7)
+            ]
+            for (idx, text, q, dur) in s4Takes {
+                let step = seed.steps[idx]
+                try VoiceTake(
+                    sessionId: s4.id,
+                    stepId: step.id,
+                    stepIndex: idx,
+                    stepTitle: step.title,
+                    roleBadge: step.roleBadge,
+                    promptQuestion: q,
+                    rawTranscript: text,
+                    editedTranscript: text,
+                    durationSeconds: dur,
+                    whisperModel: "demo",
+                    createdAt: s4Date.addingTimeInterval(Double(idx + 1) * 45),
+                    updatedAt: s4Date.addingTimeInterval(Double(idx + 1) * 45)
                 ).insert(db)
             }
         }

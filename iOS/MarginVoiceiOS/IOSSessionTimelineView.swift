@@ -91,23 +91,24 @@ struct IOSSessionTimelineView: View {
                     .padding(.vertical, 3)
                     .background(accent.opacity(0.14), in: Capsule())
 
+                let style = detail.framework.category.checkInStyle
                 if let pre = detail.session.intensityPre, let post = detail.session.intensityPost {
-                    let delta = post - pre
+                    let improved = style.isPositiveShift(pre: pre, post: post)
                     Text("Shift: \(pre) → \(post)")
                         .font(.caption2.monospacedDigit().weight(.bold))
-                        .foregroundStyle(delta < 0 ? .teal : .orange)
+                        .foregroundStyle(improved ? .teal : .orange)
                         .padding(.horizontal, 8)
                         .padding(.vertical, 3)
-                        .background((delta < 0 ? Color.teal : Color.orange).opacity(0.14), in: Capsule())
+                        .background((improved ? Color.teal : Color.orange).opacity(0.14), in: Capsule())
                 } else {
                     Menu {
                         ForEach(1...10, id: \.self) { level in
-                            Button("Start Intensity: \(level)/10") {
+                            Button("Start \(style.metricName): \(level)/10") {
                                 appState.updatePreIntensity(level)
                             }
                         }
                     } label: {
-                        Text(detail.session.intensityPre.map { "Start: \($0)/10" } ?? "+ Intensity")
+                        Text(detail.session.intensityPre.map { "Start: \($0)/10" } ?? "+ \(style.metricName)")
                             .font(.caption.monospacedDigit().weight(.medium))
                             .foregroundStyle(.secondary)
                             .padding(.horizontal, 10)

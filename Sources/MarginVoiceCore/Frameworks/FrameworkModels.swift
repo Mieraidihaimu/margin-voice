@@ -1,11 +1,90 @@
 import Foundation
 import GRDB
 
+public enum CheckInStyle: String, Codable, Sendable {
+    case intensity
+    case clarity
+
+    public var metricName: String {
+        switch self {
+        case .intensity: return "Intensity"
+        case .clarity: return "Clarity"
+        }
+    }
+
+    public var lowAnchor: String {
+        switch self {
+        case .intensity: return "Calm"
+        case .clarity: return "Foggy hunch"
+        }
+    }
+
+    public var midAnchor: String {
+        switch self {
+        case .intensity: return "Moderate"
+        case .clarity: return "Taking shape"
+        }
+    }
+
+    public var highAnchor: String {
+        switch self {
+        case .intensity: return "Intense"
+        case .clarity: return "Crisp & actionable"
+        }
+    }
+
+    public var exportShiftLabel: String {
+        switch self {
+        case .intensity: return "Emotional Shift"
+        case .clarity: return "Clarity Shift"
+        }
+    }
+
+    public var exportInitialLabel: String {
+        switch self {
+        case .intensity: return "Initial Intensity"
+        case .clarity: return "Initial Clarity"
+        }
+    }
+
+    public var exportTakeawayLabel: String {
+        switch self {
+        case .intensity: return "Takeaway"
+        case .clarity: return "Core Thesis & Next Move"
+        }
+    }
+
+    public func isPositiveShift(pre: Int, post: Int) -> Bool {
+        switch self {
+        case .intensity: return post < pre
+        case .clarity: return post > pre
+        }
+    }
+
+    public func isSignificantShift(delta: Int) -> Bool {
+        switch self {
+        case .intensity: return delta <= -2
+        case .clarity: return delta >= 2
+        }
+    }
+
+    public func defaultPostRating(fromPre pre: Int?) -> Int {
+        guard let pre else {
+            return self == .clarity ? 7 : 4
+        }
+        switch self {
+        case .intensity: return max(1, pre - 2)
+        case .clarity: return min(10, pre + 2)
+        }
+    }
+}
+
 public enum FrameworkCategory: String, Codable, CaseIterable, Sendable, Identifiable {
     case worryManagement = "worry_management"
     case stressReset = "stress_reset"
     case emotionalDiscovery = "emotional_discovery"
     case structuredThinking = "structured_thinking"
+    case ideaExploration = "idea_exploration"
     case dailyClarity = "daily_clarity"
 
     public var id: String { rawValue }
@@ -16,6 +95,7 @@ public enum FrameworkCategory: String, Codable, CaseIterable, Sendable, Identifi
         case .stressReset: return "Stress Reset"
         case .emotionalDiscovery: return "Emotional Discovery"
         case .structuredThinking: return "Structured Thinking"
+        case .ideaExploration: return "Idea Exploration"
         case .dailyClarity: return "Daily Clarity"
         }
     }
@@ -26,7 +106,16 @@ public enum FrameworkCategory: String, Codable, CaseIterable, Sendable, Identifi
         case .stressReset: return "wind"
         case .emotionalDiscovery: return "heart.text.square"
         case .structuredThinking: return "point.3.connected.trianglepath.dotted"
+        case .ideaExploration: return "sparkles"
         case .dailyClarity: return "moon.stars"
+        }
+    }
+
+    public var checkInStyle: CheckInStyle {
+        switch self {
+        case .ideaExploration: return .clarity
+        case .worryManagement, .stressReset, .emotionalDiscovery, .structuredThinking, .dailyClarity:
+            return .intensity
         }
     }
 }

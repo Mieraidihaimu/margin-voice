@@ -158,9 +158,10 @@ struct MainContentView: View {
                                     .foregroundStyle(.secondary)
                                     .lineLimit(1)
                                 if let pre = summary.session.intensityPre, let post = summary.session.intensityPost {
+                                    let improved = summary.session.category.checkInStyle.isPositiveShift(pre: pre, post: post)
                                     Text("\(pre)→\(post)")
                                         .font(.caption2.monospacedDigit().weight(.bold))
-                                        .foregroundStyle(post < pre ? .teal : .orange)
+                                        .foregroundStyle(improved ? .teal : .orange)
                                 }
                             }
                         }

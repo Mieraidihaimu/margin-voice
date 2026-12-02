@@ -3,9 +3,10 @@ import XCTest
 @testable import MarginVoiceCore
 
 final class FrameworkSessionTests: XCTestCase {
-    func testCatalogHasFourteenEvidenceBasedFrameworksWithQuestions() {
-        XCTAssertEqual(FrameworkCatalog.all.count, 14)
-        XCTAssertEqual(Set(FrameworkCatalog.all.map(\.id)).count, 14)
+    func testCatalogHasEighteenEvidenceBasedFrameworksWithQuestions() {
+        XCTAssertEqual(FrameworkCatalog.all.count, 18)
+        XCTAssertEqual(Set(FrameworkCatalog.all.map(\.id)).count, 18)
+        XCTAssertEqual(FrameworkCatalog.frameworks(in: .ideaExploration).count, 4)
         for category in FrameworkCategory.allCases {
             XCTAssertFalse(FrameworkCatalog.frameworks(in: category).isEmpty)
         }
@@ -126,5 +127,44 @@ final class FrameworkSessionTests: XCTestCase {
         XCTAssertTrue(md.contains("> **Takeaway (Nurture):** Take a ten minute walk before opening Slack."))
         XCTAssertTrue(md.contains("## 1. Recognize (Notice)"))
         XCTAssertTrue(md.contains("## 4. Nurture (Care)"))
+    }
+
+    func testIdeaExplorationClarityCheckInAutoTitleAndMarkdownExport() throws {
+        let db = try DatabaseManager(path: nil)
+        let store = SessionStore(databaseManager: db)
+        let seed = FrameworkCatalog.seedUnpacking
+
+        let session = try store.createSession(framework: seed, intensityPre: 3)
+        XCTAssertEqual(session.category, .ideaExploration)
+        XCTAssertEqual(session.category.checkInStyle, .clarity)
+
+        _ = try store.addVoiceTake(
+            sessionId: session.id,
+            step: seed.steps[0],
+            transcript: "Offline-first voice diffing for notes. Imagine seeing how a spoken draft evolved over time.",
+            durationSeconds: 5.0
+        )
+        _ = try store.addVoiceTake(
+            sessionId: session.id,
+            step: seed.steps[3],
+            transcript: "Prototype append-only timestamped takes on a single step and inspect the Markdown output.",
+            durationSeconds: 4.5
+        )
+        let completed = try store.completeSession(sessionId: session.id, intensityPost: 8)
+        XCTAssertEqual(completed.intensityDelta, 5)
+        XCTAssertTrue(seed.category.checkInStyle.isPositiveShift(pre: 3, post: 8))
+        XCTAssertTrue(seed.category.checkInStyle.isSignificantShift(delta: 5))
+
+        let detail = try store.fetchSessionDetail(sessionId: session.id)
+        XCTAssertEqual(detail.session.title, "Offline-first voice diffing for notes")
+        XCTAssertTrue(SessionMarkdownExporter.suggestedFilename(for: detail.session).hasPrefix("offline-first-voice-diffing-for-notes-"))
+
+        let md = SessionMarkdownExporter.export(detail: detail)
+        XCTAssertTrue(md.contains("category: \"Idea Exploration\""))
+        XCTAssertTrue(md.contains("clarity_pre: 3"))
+        XCTAssertTrue(md.contains("clarity_post: 8"))
+        XCTAssertTrue(md.contains("clarity_delta: 5"))
+        XCTAssertTrue(md.contains("- **Clarity Shift:** 3/10 → 8/10 (+5)"))
+        XCTAssertTrue(md.contains("> **Core Thesis & Next Move (The Pull Test):** Prototype append-only timestamped takes on a single step and inspect the Markdown output."))
     }
 }

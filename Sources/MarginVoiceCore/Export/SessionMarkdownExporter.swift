@@ -2,7 +2,16 @@ import Foundation
 
 public enum SessionMarkdownExporter {
     public static func suggestedFilename(for session: ThinkingSession) -> String {
-        let stem = session.frameworkName
+        let baseName: String
+        if session.category == .ideaExploration,
+           !session.title.hasPrefix("\(session.frameworkName) · "),
+           !session.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            baseName = session.title
+        } else {
+            baseName = session.frameworkName
+        }
+
+        let stem = baseName
             .lowercased()
             .replacingOccurrences(of: #"[^\w\s\-]+"#, with: "", options: .regularExpression)
             .replacingOccurrences(of: #"\s+"#, with: "-", options: .regularExpression)
@@ -16,8 +25,11 @@ public enum SessionMarkdownExporter {
     public static func export(detail: SessionDetail, exportedAt: Date = Date()) -> String {
         let session = detail.session
         let framework = detail.framework
+        let style = framework.category.checkInStyle
         let iso = ISO8601DateFormatter()
         iso.formatOptions = [.withInternetDateTime]
+
+        let metricPrefix = style == .clarity ? "clarity" : "intensity"
 
         var lines: [String] = []
         lines.append("---")
@@ -27,13 +39,13 @@ public enum SessionMarkdownExporter {
         lines.append("category: \"\(framework.category.displayName)\"")
         lines.append("duration_seconds: \(Int(detail.totalDuration.rounded()))")
         if let pre = session.intensityPre {
-            lines.append("intensity_pre: \(pre)")
+            lines.append("\(metricPrefix)_pre: \(pre)")
         }
         if let post = session.intensityPost {
-            lines.append("intensity_post: \(post)")
+            lines.append("\(metricPrefix)_post: \(post)")
         }
         if let delta = session.intensityDelta {
-            lines.append("intensity_delta: \(delta)")
+            lines.append("\(metricPrefix)_delta: \(delta)")
         }
         lines.append("---")
         lines.append("")
@@ -43,14 +55,14 @@ public enum SessionMarkdownExporter {
         if let pre = session.intensityPre, let post = session.intensityPost {
             let delta = post - pre
             let sign = delta > 0 ? "+" : ""
-            lines.append("- **Emotional Shift:** \(pre)/10 → \(post)/10 (\(sign)\(delta))")
+            lines.append("- **\(style.exportShiftLabel):** \(pre)/10 → \(post)/10 (\(sign)\(delta))")
         } else if let pre = session.intensityPre {
-            lines.append("- **Initial Intensity:** \(pre)/10")
+            lines.append("- **\(style.exportInitialLabel):** \(pre)/10")
         }
         lines.append("")
 
         if let lastTake = detail.takes.last {
-            lines.append("> **Takeaway (\(lastTake.stepTitle)):** \(lastTake.editedTranscript)")
+            lines.append("> **\(style.exportTakeawayLabel) (\(lastTake.stepTitle)):** \(lastTake.editedTranscript)")
             lines.append("")
         }
 

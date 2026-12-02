@@ -67,7 +67,8 @@ final class IOSAppState: NSObject, ObservableObject, AVAudioPlayerDelegate {
                 return false
             }
             if historyHighReliefOnly {
-                guard let delta = summary.session.intensityDelta, delta <= -2 else {
+                guard let delta = summary.session.intensityDelta,
+                      summary.session.category.checkInStyle.isSignificantShift(delta: delta) else {
                     return false
                 }
             }

@@ -19,13 +19,13 @@ struct IOSHistoryTimelineView: View {
 
                 if !chartableSessions.isEmpty {
                     VStack(alignment: .leading, spacing: 10) {
-                        Text("Intensity Shift (Pre → Post)")
+                        Text("Intensity & Clarity Shift (Pre → Post)")
                             .font(.headline)
 
                         Chart(chartableSessions) { session in
                             let pre = session.intensityPre ?? 5
                             let post = session.intensityPost ?? 5
-                            let color: Color = post < pre ? .teal : .orange
+                            let color: Color = session.category.checkInStyle.isPositiveShift(pre: pre, post: post) ? .teal : .orange
 
                             RuleMark(
                                 x: .value("Session", session.createdAt),
@@ -96,9 +96,10 @@ struct IOSHistoryTimelineView: View {
                                                 .background(accent.opacity(0.14), in: Capsule())
 
                                             if let pre = summary.session.intensityPre, let post = summary.session.intensityPost {
+                                                let improved = summary.session.category.checkInStyle.isPositiveShift(pre: pre, post: post)
                                                 Text("\(pre)→\(post)")
                                                     .font(.caption2.monospacedDigit().bold())
-                                                    .foregroundStyle(post < pre ? .teal : .orange)
+                                                    .foregroundStyle(improved ? .teal : .orange)
                                             }
 
                                             Spacer()
@@ -150,7 +151,7 @@ struct IOSHistoryTimelineView: View {
                         appState.historyCategoryFilter = category
                     }
                 }
-                chip("Relief Δ≥2", selected: appState.historyHighReliefOnly) {
+                chip("Shift Δ≥2", selected: appState.historyHighReliefOnly) {
                     appState.historyHighReliefOnly.toggle()
                 }
             }

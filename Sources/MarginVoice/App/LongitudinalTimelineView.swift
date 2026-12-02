@@ -38,28 +38,31 @@ struct LongitudinalTimelineView: View {
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
 
-            HStack(spacing: 8) {
-                FilterChip(
-                    title: "All Categories",
-                    isSelected: appState.historyCategoryFilter == nil
-                ) {
-                    appState.historyCategoryFilter = nil
-                }
+            HStack(spacing: 10) {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 8) {
+                        FilterChip(
+                            title: "All Categories",
+                            isSelected: appState.historyCategoryFilter == nil
+                        ) {
+                            appState.historyCategoryFilter = nil
+                        }
 
-                ForEach(FrameworkCategory.allCases) { category in
-                    FilterChip(
-                        title: category.displayName,
-                        isSelected: appState.historyCategoryFilter == category
-                    ) {
-                        appState.historyCategoryFilter = category
+                        ForEach(FrameworkCategory.allCases) { category in
+                            FilterChip(
+                                title: category.displayName,
+                                isSelected: appState.historyCategoryFilter == category
+                            ) {
+                                appState.historyCategoryFilter = category
+                            }
+                        }
                     }
                 }
 
-                Spacer()
-
-                Toggle("High Relief (Δ ≥ 2)", isOn: $appState.historyHighReliefOnly)
+                Toggle("High Shift (Δ ≥ 2)", isOn: $appState.historyHighReliefOnly)
                     .toggleStyle(.switch)
                     .controlSize(.small)
+                    .fixedSize()
             }
         }
     }
@@ -67,10 +70,10 @@ struct LongitudinalTimelineView: View {
     private var emotionalShiftChartCard: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
-                Text("Emotional Intensity Shift (Pre → Post)")
+                Text("Intensity & Clarity Shift (Pre → Post)")
                     .font(.headline)
                 Spacer()
-                Text("Green = relief · Amber = flat/increased")
+                Text("Teal = positive shift · Orange = flat/reversed")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
@@ -78,7 +81,7 @@ struct LongitudinalTimelineView: View {
             Chart(chartableSessions) { session in
                 let pre = session.intensityPre ?? 5
                 let post = session.intensityPost ?? 5
-                let improved = post < pre
+                let improved = session.category.checkInStyle.isPositiveShift(pre: pre, post: post)
                 let barColor: Color = improved ? .teal : .orange
 
                 RuleMark(
@@ -157,14 +160,14 @@ struct LongitudinalTimelineView: View {
                                         .background(accent.opacity(0.14), in: Capsule())
 
                                     if let pre = summary.session.intensityPre, let post = summary.session.intensityPost {
-                                        let delta = post - pre
+                                        let improved = summary.session.category.checkInStyle.isPositiveShift(pre: pre, post: post)
                                         Text("\(pre) → \(post)")
                                             .font(.caption.monospacedDigit().weight(.bold))
-                                            .foregroundStyle(delta < 0 ? .teal : .orange)
+                                            .foregroundStyle(improved ? .teal : .orange)
                                             .padding(.horizontal, 7)
                                             .padding(.vertical, 2)
                                             .background(
-                                                (delta < 0 ? Color.teal : Color.orange).opacity(0.14),
+                                                (improved ? Color.teal : Color.orange).opacity(0.14),
                                                 in: Capsule()
                                             )
                                     }

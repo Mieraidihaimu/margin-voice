@@ -32,7 +32,7 @@
 
 Typing out anxious spirals, murky feelings, or half-formed decisions often breaks your train of thought. **MarginVoice** lets you pick a structured cognitive framework and **talk through it step by step** along a visual timeline—answering focused exploration questions out loud while keeping every recording and transcript 100% private on-device.
 
-## Built-In Frameworks (14 Evidence-Based Protocols)
+## Built-In Frameworks (18 Evidence-Based Protocols)
 
 | Category | Framework | Steps | Purpose |
 | :--- | :--- | :--- | :--- |
@@ -49,6 +49,10 @@ Typing out anxious spirals, murky feelings, or half-formed decisions often break
 | **Structured Thinking** | **First Principles Decomposition** | `Problem → Question → Fundamentals → Synthesize` | Strip inherited assumptions down to bedrock truths and rebuild from scratch. |
 | **Structured Thinking** | **10-10-10 Temporal Distancing** | `Frame → Zoom In → Zoom Mid → Zoom Out → Decide` | Break decision paralysis and short-term bias by zooming out across 10 minutes, months, and years. |
 | **Structured Thinking** | **Inversion & Anti-Goal Audit** | `Anchor → Invert → Audit → Eliminate` | Unlock stuck goals or burnout patterns by naming how to guarantee failure and cutting those traps. |
+| **Idea Exploration** | **Seed Unpacking** | `Capture → Friction → Scope → Signal` | Turn a half-formed hunch or passing observation into a concrete, articulated idea with clear edges. |
+| **Idea Exploration** | **Lateral Collision** | `Baseline → Analogy → Flip → Edge → Synthesize` | Push past the obvious version of an idea using cross-domain analogies and radical constraints. |
+| **Idea Exploration** | **Thesis & Steelman Critique** | `Thesis → Premise → Steelman → Refine → Evidence` | Stress-test a claim or bet by voicing its sharpest counter-case and naming a disproof signal. |
+| **Idea Exploration** | **Minimum Viable Bet** | `Essence → Trim → Build → Commit` | Shrink a sprawling concept into the smallest time-boxed prototype or experiment you can ship. |
 | **Daily Clarity** | **Evening Brain Dump & Review** | `Unload → Reflect → Contain → Close` | Empty open loops at the end of the day so your nervous system can switch off cleanly. |
 
 ---
@@ -76,7 +80,7 @@ margin-voice/
 ├── MarginVoice.xcodeproj                # Xcode project for MarginVoiceiOS (iPhone & iPad)
 ├── Sources/
 │   ├── MarginVoiceCore/
-│   │   ├── Frameworks/                  # FrameworkCatalog (14 protocols) & models
+│   │   ├── Frameworks/                  # FrameworkCatalog (18 protocols) & models
 │   │   ├── Storage/                     # SQLite migrations (DatabaseManager) & SessionStore
 │   │   ├── Audio/                       # AVAudioEngine 16 kHz capture & macOS global hotkeys
 │   │   ├── Transcription/               # On-device WhisperKit actor
