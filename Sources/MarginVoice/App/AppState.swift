@@ -28,6 +28,9 @@ public final class AppState: NSObject, ObservableObject, AVAudioPlayerDelegate {
     @Published public var activeDetail: SessionDetail?
     @Published public var selectedQuestionByStepId: [String: String] = [:]
     @Published public var expandedStepIds: Set<String> = []
+    @Published public var collapsedStepIds: Set<String> = []
+    @Published public var expandedPromptStepIds: Set<String> = []
+    @Published public var composingTextStepId: String?
     @Published public var historyCategoryFilter: FrameworkCategory?
     @Published public var historyHighReliefOnly: Bool = false
     @Published public var frameworkSearchText: String = ""
@@ -225,6 +228,10 @@ public final class AppState: NSObject, ObservableObject, AVAudioPlayerDelegate {
         cleanupEmptyActiveSessionIfNeeded(excludingSessionId: id)
         do {
             let detail = try sessionStore.fetchSessionDetail(sessionId: id)
+            composingTextStepId = nil
+            expandedStepIds = []
+            collapsedStepIds = []
+            expandedPromptStepIds = []
             activeDetail = detail
             destination = .session(id)
         } catch {
@@ -298,11 +305,80 @@ public final class AppState: NSObject, ObservableObject, AVAudioPlayerDelegate {
         }
     }
 
-    public func toggleExpandedStep(_ stepId: String) {
+    public func isStepExpanded(stepId: String, isActive: Bool, hasTakes: Bool) -> Bool {
+        if isActive || composingTextStepId == stepId {
+            return true
+        }
+        if activeDetail?.session.isCompleted == true && hasTakes {
+            return !collapsedStepIds.contains(stepId)
+        }
+        return expandedStepIds.contains(stepId)
+    }
+
+    public func toggleExpandedStep(_ stepId: String, hasTakes: Bool) {
+        if activeDetail?.session.isCompleted == true && hasTakes {
+            if collapsedStepIds.contains(stepId) {
+                collapsedStepIds.remove(stepId)
+            } else {
+                collapsedStepIds.insert(stepId)
+            }
+            return
+        }
         if expandedStepIds.contains(stepId) {
             expandedStepIds.remove(stepId)
         } else {
             expandedStepIds.insert(stepId)
+        }
+    }
+
+    public func togglePromptSection(forStepId stepId: String) {
+        if expandedPromptStepIds.contains(stepId) {
+            expandedPromptStepIds.remove(stepId)
+        } else {
+            expandedPromptStepIds.insert(stepId)
+        }
+    }
+
+    public func startComposingTextNote(forStep overrideStep: FrameworkStepTemplate? = nil) {
+        guard activeDetail != nil else { return }
+        guard let targetStep = overrideStep ?? currentStep else { return }
+        collapsedStepIds.remove(targetStep.id)
+        expandedStepIds.insert(targetStep.id)
+        composingTextStepId = targetStep.id
+    }
+
+    public func cancelComposingTextNote() {
+        composingTextStepId = nil
+    }
+
+    public func addTextNote(forStep overrideStep: FrameworkStepTemplate? = nil, text: String) {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else {
+            composingTextStepId = nil
+            return
+        }
+        guard let detail = activeDetail,
+              let targetStep = overrideStep ?? currentStep else {
+            return
+        }
+
+        let chosenQuestion = selectedQuestionByStepId[targetStep.id]
+        do {
+            _ = try sessionStore.addVoiceTake(
+                sessionId: detail.session.id,
+                step: targetStep,
+                promptQuestion: chosenQuestion,
+                transcript: trimmed,
+                audioPath: nil,
+                durationSeconds: 0,
+                whisperModel: nil
+            )
+            composingTextStepId = nil
+            reloadActiveDetail()
+            refreshHistory()
+            statusBanner = "Saved note on Step \(targetStep.stepNumber): \(targetStep.title)"
+        } catch {
+            errorMessage = error.localizedDescription
         }
     }
 

@@ -256,7 +256,37 @@ final class FrameworkSessionTests: XCTestCase {
         XCTAssertEqual(cbtStats.completedCount, 2)
         XCTAssertEqual(cbtStats.formattedDelta(for: .intensity), "Avg −3 intensity")
 
-        let recentFrameworks = FrameworkCatalog.filtered(filter: .recent, usageStats: stats)
-        XCTAssertEqual(recentFrameworks.first?.id, seed.id)
+        let syntheticStats: [String: FrameworkUsageStats] = [
+            cbt.id: FrameworkUsageStats(frameworkId: cbt.id, completedCount: 2, lastUsedAt: Date(timeIntervalSince1970: 1_000), avgDelta: -3),
+            seed.id: FrameworkUsageStats(frameworkId: seed.id, completedCount: 0, lastUsedAt: Date(timeIntervalSince1970: 2_000), avgDelta: nil)
+        ]
+        let recentFrameworks = FrameworkCatalog.filtered(filter: .recent, usageStats: syntheticStats)
+        XCTAssertEqual(recentFrameworks.map(\.id), [seed.id, cbt.id])
+    }
+
+    func testTextOnlyNoteCreationAndMarkdownExport() throws {
+        let db = try DatabaseManager(path: nil)
+        let store = SessionStore(databaseManager: db)
+        let rain = FrameworkCatalog.rainEmotionalCheckIn
+
+        let session = try store.createSession(framework: rain, title: "Quiet Room Check-In", intensityPre: 6)
+        let note = try store.addVoiceTake(
+            sessionId: session.id,
+            step: rain.steps[0],
+            promptQuestion: rain.steps[0].explorationQuestions[0],
+            transcript: "Feeling tense before the design review, mostly worried about timeline scope.",
+            audioPath: nil,
+            durationSeconds: 0,
+            whisperModel: nil
+        )
+        XCTAssertNil(note.audioPath)
+        XCTAssertEqual(note.durationSeconds, 0)
+        XCTAssertNil(note.whisperModel)
+
+        let detail = try store.fetchSessionDetail(sessionId: session.id)
+        XCTAssertEqual(detail.takes.count, 1)
+        let md = SessionMarkdownExporter.export(detail: detail)
+        XCTAssertTrue(md.contains("Feeling tense before the design review, mostly worried about timeline scope."))
+        XCTAssertTrue(md.contains("_No entry recorded for this step._"))
     }
 }

@@ -26,12 +26,18 @@ struct IOSSessionTimelineView: View {
                                     isActive: isActive,
                                     isCompleted: isCompleted,
                                     isLast: isLast,
-                                    isExpanded: isActive || appState.expandedStepIds.contains(step.id),
+                                    isExpanded: appState.isStepExpanded(
+                                        stepId: step.id,
+                                        isActive: isActive,
+                                        hasTakes: !takes.isEmpty
+                                    ),
                                     takes: takes,
                                     accent: accent,
                                     appState: appState,
                                     onActivate: { appState.selectStep(index: index) },
-                                    onToggleExpand: { appState.toggleExpandedStep(step.id) }
+                                    onToggleExpand: {
+                                        appState.toggleExpandedStep(step.id, hasTakes: !takes.isEmpty)
+                                    }
                                 )
                                 .id(step.id)
                             }
@@ -53,6 +59,15 @@ struct IOSSessionTimelineView: View {
                             DispatchQueue.main.asyncAfter(deadline: .now() + 0.12) {
                                 withAnimation(.easeInOut(duration: 0.25)) {
                                     proxy.scrollTo(takeId, anchor: .center)
+                                }
+                            }
+                        }
+                    }
+                    .onChange(of: appState.composingTextStepId) { _, stepId in
+                        if let stepId {
+                            DispatchQueue.main.asyncAfter(deadline: .now() + 0.12) {
+                                withAnimation(.easeInOut(duration: 0.25)) {
+                                    proxy.scrollTo("\(stepId)-composer", anchor: .center)
                                 }
                             }
                         }
@@ -278,7 +293,113 @@ private struct IOSTimelineStepRow: View {
     }
 
     private var expandedBody: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        let isComposingHere = appState.composingTextStepId == step.id
+        let promptsVisible = takes.isEmpty || appState.expandedPromptStepIds.contains(step.id)
+
+        return VStack(alignment: .leading, spacing: 12) {
+            if !takes.isEmpty {
+                notesSectionHeader
+
+                ForEach(takes) { take in
+                    IOSTakeCard(
+                        take: take,
+                        accent: accent,
+                        isPlaying: appState.playingTakeId == take.id,
+                        activeEditingTakeId: $appState.editingTakeId,
+                        onSaveEdit: { updated in appState.updateTakeTranscript(take, text: updated) },
+                        onTogglePlay: { appState.togglePlayback(for: take) },
+                        onDelete: { appState.deleteTake(take) }
+                    )
+                    .id(take.id)
+                }
+            }
+
+            if isComposingHere {
+                IOSTextNoteComposer(
+                    accent: accent,
+                    selectedQuestion: appState.selectedQuestionByStepId[step.id],
+                    onCancel: { appState.cancelComposingTextNote() },
+                    onSave: { text in appState.addTextNote(forStep: step, text: text) }
+                )
+                .id("\(step.id)-composer")
+            } else if takes.isEmpty {
+                promptsAndCueSection
+                writeTextNoteButton
+            }
+
+            if !takes.isEmpty {
+                Button {
+                    withAnimation(.snappy(duration: 0.2)) {
+                        appState.togglePromptSection(forStepId: step.id)
+                    }
+                } label: {
+                    HStack(spacing: 6) {
+                        Image(systemName: promptsVisible ? "chevron.down" : "chevron.right")
+                            .font(.caption2.weight(.semibold))
+                        Text("Prompts & Cue")
+                            .font(.caption.weight(.semibold))
+                        Text("· \(step.explorationQuestions.count) questions")
+                            .font(.caption2)
+                            .foregroundStyle(.tertiary)
+                        Spacer()
+                    }
+                    .foregroundStyle(.secondary)
+                    .padding(.vertical, 4)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+
+                if promptsVisible {
+                    promptsAndCueSection
+                }
+            }
+        }
+    }
+
+    private var notesSectionHeader: some View {
+        HStack {
+            Label("YOUR NOTES", systemImage: "text.alignleft")
+                .font(.caption2.weight(.bold))
+                .foregroundStyle(accent)
+
+            Text("\(takes.count)")
+                .font(.caption2.monospacedDigit().weight(.bold))
+                .foregroundStyle(accent)
+                .padding(.horizontal, 6)
+                .padding(.vertical, 2)
+                .background(accent.opacity(0.14), in: Capsule())
+
+            Spacer()
+
+            if appState.composingTextStepId != step.id {
+                Button {
+                    appState.startComposingTextNote(forStep: step)
+                } label: {
+                    Label("Add Note", systemImage: "square.and.pencil")
+                        .font(.caption.weight(.semibold))
+                }
+                .buttonStyle(.bordered)
+                .tint(accent)
+                .controlSize(.small)
+            }
+        }
+    }
+
+    private var writeTextNoteButton: some View {
+        Button {
+            appState.startComposingTextNote(forStep: step)
+        } label: {
+            Label("Write Text Note", systemImage: "square.and.pencil")
+                .font(.subheadline.weight(.medium))
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 4)
+        }
+        .buttonStyle(.bordered)
+        .tint(accent)
+    }
+
+    private var promptsAndCueSection: some View {
+        VStack(alignment: .leading, spacing: 8) {
             ForEach(step.explorationQuestions, id: \.self) { question in
                 let isSelected = appState.selectedQuestionByStepId[step.id] == question
                 Button {
@@ -315,17 +436,80 @@ private struct IOSTimelineStepRow: View {
             .padding(10)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(accent.opacity(0.09), in: RoundedRectangle(cornerRadius: 10))
+        }
+    }
+}
 
-            ForEach(takes) { take in
-                IOSTakeCard(
-                    take: take,
-                    isPlaying: appState.playingTakeId == take.id,
-                    activeEditingTakeId: $appState.editingTakeId,
-                    onSaveEdit: { updated in appState.updateTakeTranscript(take, text: updated) },
-                    onTogglePlay: { appState.togglePlayback(for: take) },
-                    onDelete: { appState.deleteTake(take) }
-                )
-                .id(take.id)
+private struct IOSTextNoteComposer: View {
+    let accent: Color
+    let selectedQuestion: String?
+    let onCancel: () -> Void
+    let onSave: (String) -> Void
+
+    @State private var draft = ""
+    @FocusState private var isFocused: Bool
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                Label("New Text Note", systemImage: "square.and.pencil")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(accent)
+                Spacer()
+            }
+
+            if let selectedQuestion {
+                Text("Re: \(selectedQuestion)")
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(2)
+            }
+
+            ZStack(alignment: .topLeading) {
+                if draft.isEmpty {
+                    Text("Write your thoughts for this step...")
+                        .font(.body)
+                        .foregroundStyle(.tertiary)
+                        .padding(.top, 12)
+                        .padding(.leading, 12)
+                        .allowsHitTesting(false)
+                }
+                TextEditor(text: $draft)
+                    .focused($isFocused)
+                    .scrollContentBackground(.hidden)
+                    .font(.body)
+                    .frame(minHeight: 110)
+                    .padding(6)
+            }
+            .background(Color(.systemBackground), in: RoundedRectangle(cornerRadius: 10))
+            .overlay(
+                RoundedRectangle(cornerRadius: 10)
+                    .strokeBorder(accent.opacity(0.65), lineWidth: 1.5)
+            )
+
+            HStack(spacing: 12) {
+                Spacer()
+                Button("Cancel", action: onCancel)
+                    .buttonStyle(.bordered)
+
+                Button("Save Note") {
+                    onSave(draft)
+                }
+                .buttonStyle(.borderedProminent)
+                .tint(accent)
+                .disabled(draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            }
+        }
+        .padding(12)
+        .background(Color(.systemBackground), in: RoundedRectangle(cornerRadius: 12))
+        .overlay(
+            RoundedRectangle(cornerRadius: 12)
+                .strokeBorder(accent.opacity(0.35), lineWidth: 1)
+        )
+        .onAppear {
+            Task { @MainActor in
+                await Task.yield()
+                isFocused = true
             }
         }
     }
@@ -333,6 +517,7 @@ private struct IOSTimelineStepRow: View {
 
 private struct IOSTakeCard: View {
     let take: VoiceTake
+    let accent: Color
     let isPlaying: Bool
     @Binding var activeEditingTakeId: String?
     let onSaveEdit: (String) -> Void
@@ -344,109 +529,146 @@ private struct IOSTakeCard: View {
     @FocusState private var isEditorFocused: Bool
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 4) {
-                Text(take.createdAt, style: .time)
-                    .font(.caption2)
-                    .foregroundStyle(.secondary)
-                if take.durationSeconds > 0 {
-                    Text(String(format: "%.1fs", take.durationSeconds))
-                        .font(.caption2.monospacedDigit())
+        VStack(alignment: .leading, spacing: 10) {
+                HStack(spacing: 6) {
+                    if take.audioPath == nil && take.durationSeconds == 0 {
+                        Label("Text note", systemImage: "doc.text")
+                            .font(.caption2.weight(.medium))
+                            .foregroundStyle(.secondary)
+                    } else if take.durationSeconds > 0 {
+                        Label(String(format: "%.1fs", take.durationSeconds), systemImage: "waveform")
+                            .font(.caption2.monospacedDigit().weight(.medium))
+                            .foregroundStyle(.secondary)
+                    }
+
+                    Text("·")
+                        .font(.caption2)
+                        .foregroundStyle(.tertiary)
+
+                    Text(take.createdAt, style: .time)
+                        .font(.caption2)
                         .foregroundStyle(.secondary)
-                }
-                Spacer()
-                if take.audioPath != nil {
-                    Button(action: onTogglePlay) {
-                        Image(systemName: isPlaying ? "stop.fill" : "play.fill")
+
+                    if take.isEdited {
+                        Text("Edited")
+                            .font(.caption2)
+                            .foregroundStyle(.tertiary)
+                    }
+
+                    Spacer()
+
+                    if take.audioPath != nil {
+                        Button(action: onTogglePlay) {
+                            Image(systemName: isPlaying ? "stop.fill" : "play.fill")
+                                .font(.subheadline)
+                                .frame(minWidth: 36, minHeight: 36)
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel(isPlaying ? "Stop audio" : "Play audio")
+                    }
+
+                    if !isEditing {
+                        Button {
+                            beginEditing()
+                        } label: {
+                            Label("Edit", systemImage: "pencil")
+                                .font(.caption.weight(.semibold))
+                        }
+                        .buttonStyle(.bordered)
+                        .tint(accent)
+                        .controlSize(.small)
+                        .accessibilityLabel("Edit note")
+                    }
+
+                    Button(role: .destructive) {
+                        if isEditing {
+                            cancelEditing()
+                        }
+                        onDelete()
+                    } label: {
+                        Image(systemName: "trash")
                             .font(.subheadline)
-                            .frame(minWidth: 44, minHeight: 44)
+                            .frame(minWidth: 34, minHeight: 34)
                             .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
-                    .accessibilityLabel(isPlaying ? "Stop audio" : "Play audio")
+                    .foregroundStyle(.red)
+                    .accessibilityLabel("Delete note")
                 }
-                Button {
-                    if isEditing {
-                        cancelEditing()
-                    } else {
-                        beginEditing()
+
+                if isEditing {
+                    TextEditor(text: $draft)
+                        .focused($isEditorFocused)
+                        .scrollContentBackground(.hidden)
+                        .font(.body)
+                        .frame(minHeight: 110)
+                        .padding(8)
+                        .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 10))
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 10)
+                                .strokeBorder(accent.opacity(0.65), lineWidth: 1.5)
+                        )
+
+                    HStack(spacing: 12) {
+                        Spacer()
+                        Button {
+                            cancelEditing()
+                        } label: {
+                            Text("Cancel")
+                                .font(.subheadline.weight(.medium))
+                                .padding(.horizontal, 12)
+                                .frame(minWidth: 72, minHeight: 44)
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.bordered)
+
+                        Button {
+                            onSaveEdit(draft)
+                            cancelEditing()
+                        } label: {
+                            Text("Save")
+                                .font(.subheadline.weight(.semibold))
+                                .padding(.horizontal, 16)
+                                .frame(minWidth: 72, minHeight: 44)
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .tint(accent)
                     }
-                } label: {
-                    Image(systemName: isEditing ? "pencil.slash" : "pencil")
-                        .font(.subheadline)
-                        .foregroundStyle(isEditing ? Color.accentColor : Color.primary)
-                        .frame(minWidth: 44, minHeight: 44)
-                        .contentShape(Rectangle())
+                } else {
+                    Text(take.editedTranscript)
+                        .font(.body)
+                        .lineSpacing(4)
+                        .foregroundStyle(.primary)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .textSelection(.enabled)
+
+                    if let q = take.promptQuestion {
+                        Text("Prompt: \(q)")
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
+                            .lineLimit(2)
+                    }
                 }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Edit transcript")
-
-                Button(role: .destructive) {
-                    if isEditing {
-                        cancelEditing()
-                    }
-                    onDelete()
-                } label: {
-                    Image(systemName: "trash")
-                        .font(.subheadline)
-                        .frame(minWidth: 44, minHeight: 44)
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .foregroundStyle(.red)
-                .accessibilityLabel("Delete take")
-            }
-
-            if isEditing {
-                TextEditor(text: $draft)
-                    .focused($isEditorFocused)
-                    .scrollContentBackground(.hidden)
-                    .font(.body)
-                    .frame(minHeight: 100)
-                    .padding(8)
-                    .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 10))
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 10)
-                            .strokeBorder(Color.accentColor.opacity(0.65), lineWidth: 1.5)
-                    )
-
-                HStack(spacing: 12) {
-                    Spacer()
-                    Button {
-                        cancelEditing()
-                    } label: {
-                        Text("Cancel")
-                            .font(.subheadline.weight(.medium))
-                            .padding(.horizontal, 12)
-                            .frame(minWidth: 72, minHeight: 44)
-                            .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.bordered)
-
-                    Button {
-                        onSaveEdit(draft)
-                        cancelEditing()
-                    } label: {
-                        Text("Save")
-                            .font(.subheadline.weight(.semibold))
-                            .padding(.horizontal, 16)
-                            .frame(minWidth: 72, minHeight: 44)
-                            .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.borderedProminent)
-                }
-            } else {
-                Text(take.editedTranscript)
-                    .font(.subheadline)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .contentShape(Rectangle())
-                    .onTapGesture(count: 2) {
-                        beginEditing()
-                    }
+        }
+        .padding(.vertical, 13)
+        .padding(.trailing, 13)
+        .padding(.leading, isEditing ? 13 : 19)
+        .background(Color(.systemBackground), in: RoundedRectangle(cornerRadius: 12))
+        .overlay(alignment: .leading) {
+            if !isEditing {
+                RoundedRectangle(cornerRadius: 2)
+                    .fill(accent)
+                    .frame(width: 3.5)
+                    .padding(.vertical, 10)
+                    .padding(.leading, 8)
             }
         }
-        .padding(10)
-        .background(Color(.systemBackground), in: RoundedRectangle(cornerRadius: 10))
+        .overlay(
+            RoundedRectangle(cornerRadius: 12)
+                .strokeBorder(isEditing ? accent.opacity(0.55) : accent.opacity(0.22), lineWidth: 1)
+        )
         .onChange(of: activeEditingTakeId) { _, newId in
             if isEditing && newId != take.id {
                 isEditorFocused = false

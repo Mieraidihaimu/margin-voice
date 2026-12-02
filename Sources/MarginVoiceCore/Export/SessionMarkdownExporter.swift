@@ -79,7 +79,7 @@ public enum SessionMarkdownExporter {
             lines.append("")
 
             if stepTakes.isEmpty {
-                lines.append("_No voice entry recorded for this step._")
+                lines.append("_No entry recorded for this step._")
                 lines.append("")
             } else {
                 for take in stepTakes {

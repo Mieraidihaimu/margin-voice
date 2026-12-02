@@ -23,8 +23,11 @@ final class IOSAppState: NSObject, ObservableObject, AVAudioPlayerDelegate {
     @Published var timelineSummaries: [SessionTimelineSummary] = []
     @Published var activeDetail: SessionDetail?
     @Published var editingTakeId: String?
+    @Published var composingTextStepId: String?
     @Published var selectedQuestionByStepId: [String: String] = [:]
     @Published var expandedStepIds: Set<String> = []
+    @Published var collapsedStepIds: Set<String> = []
+    @Published var expandedPromptStepIds: Set<String> = []
     @Published var historyCategoryFilter: FrameworkCategory?
     @Published var historyHighReliefOnly: Bool = false
     @Published var frameworkSearchText: String = ""
@@ -36,7 +39,7 @@ final class IOSAppState: NSObject, ObservableObject, AVAudioPlayerDelegate {
     @Published var previewedFramework: ThinkingFramework?
 
     var isEditingTake: Bool {
-        editingTakeId != nil
+        editingTakeId != nil || composingTextStepId != nil
     }
 
     @Published var isCompletionCheckInPresented: Bool = false
@@ -208,6 +211,10 @@ final class IOSAppState: NSObject, ObservableObject, AVAudioPlayerDelegate {
         do {
             let detail = try sessionStore.fetchSessionDetail(sessionId: id)
             editingTakeId = nil
+            composingTextStepId = nil
+            expandedStepIds = []
+            collapsedStepIds = []
+            expandedPromptStepIds = []
             activeDetail = detail
             let targetTab = tab ?? selectedTab
             selectedTab = targetTab
@@ -302,11 +309,86 @@ final class IOSAppState: NSObject, ObservableObject, AVAudioPlayerDelegate {
         UIImpactFeedbackGenerator(style: .light).impactOccurred()
     }
 
-    func toggleExpandedStep(_ stepId: String) {
+    func isStepExpanded(stepId: String, isActive: Bool, hasTakes: Bool) -> Bool {
+        if isActive || composingTextStepId == stepId {
+            return true
+        }
+        if activeDetail?.session.isCompleted == true && hasTakes {
+            return !collapsedStepIds.contains(stepId)
+        }
+        return expandedStepIds.contains(stepId)
+    }
+
+    func toggleExpandedStep(_ stepId: String, hasTakes: Bool) {
+        if activeDetail?.session.isCompleted == true && hasTakes {
+            if collapsedStepIds.contains(stepId) {
+                collapsedStepIds.remove(stepId)
+            } else {
+                collapsedStepIds.insert(stepId)
+            }
+            return
+        }
         if expandedStepIds.contains(stepId) {
             expandedStepIds.remove(stepId)
         } else {
             expandedStepIds.insert(stepId)
+        }
+    }
+
+    func togglePromptSection(forStepId stepId: String) {
+        if expandedPromptStepIds.contains(stepId) {
+            expandedPromptStepIds.remove(stepId)
+        } else {
+            expandedPromptStepIds.insert(stepId)
+        }
+    }
+
+    func startComposingTextNote(forStep overrideStep: FrameworkStepTemplate? = nil) {
+        guard let detail = activeDetail else { return }
+        guard let targetStep = overrideStep ?? currentStep else { return }
+        editingTakeId = nil
+        collapsedStepIds.remove(targetStep.id)
+        expandedStepIds.insert(targetStep.id)
+        if overrideStep == nil, targetStep.stepNumber - 1 != detail.session.currentStepIndex {
+            selectStep(index: targetStep.stepNumber - 1)
+        }
+        composingTextStepId = targetStep.id
+        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+    }
+
+    func cancelComposingTextNote() {
+        composingTextStepId = nil
+    }
+
+    func addTextNote(forStep overrideStep: FrameworkStepTemplate? = nil, text: String) {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else {
+            composingTextStepId = nil
+            return
+        }
+        guard let detail = activeDetail,
+              let targetStep = overrideStep ?? currentStep else {
+            return
+        }
+
+        let chosenQuestion = selectedQuestionByStepId[targetStep.id]
+        do {
+            _ = try sessionStore.addVoiceTake(
+                sessionId: detail.session.id,
+                step: targetStep,
+                promptQuestion: chosenQuestion,
+                transcript: trimmed,
+                audioPath: nil,
+                durationSeconds: 0,
+                whisperModel: nil
+            )
+            composingTextStepId = nil
+            reloadActiveDetail()
+            refreshHistory()
+            showToast("Saved note on Step \(targetStep.stepNumber)")
+            UIImpactFeedbackGenerator(style: .light).impactOccurred()
+        } catch {
+            errorMessage = error.localizedDescription
         }
     }
 

@@ -66,6 +66,20 @@ struct IOSVoiceBar: View {
 
                 Spacer(minLength: 4)
 
+                // Write text-only note button
+                Button {
+                    appState.startComposingTextNote()
+                } label: {
+                    Image(systemName: "square.and.pencil")
+                        .font(.system(size: 14, weight: .semibold))
+                        .frame(width: 36, height: 36)
+                        .background(Color.secondary.opacity(0.14), in: Circle())
+                        .frame(minWidth: 44, minHeight: 44)
+                        .contentShape(Circle())
+                }
+                .disabled(appState.isRecording || appState.isTranscribing || appState.activeDetail == nil)
+                .accessibilityLabel("Write text note")
+
                 // Tap-to-toggle hands-free button
                 Button {
                     appState.toggleRecording()
