@@ -300,6 +300,70 @@ public final class SessionStore: Sendable {
         }
     }
 
+    public func fetchFrameworkUsageStats() throws -> [String: FrameworkUsageStats] {
+        try dbQueue.read { db in
+            let sessions = try ThinkingSession.fetchAll(db)
+            let takeCountsBySession = Dictionary(
+                grouping: try VoiceTake.fetchAll(db),
+                by: \.sessionId
+            ).mapValues(\.count)
+
+            let grouped = Dictionary(grouping: sessions, by: \.frameworkId)
+            var result: [String: FrameworkUsageStats] = [:]
+
+            for (frameworkId, frameworkSessions) in grouped {
+                let activeOrCompleted = frameworkSessions.filter {
+                    $0.isCompleted || (takeCountsBySession[$0.id] ?? 0) > 0
+                }
+                guard !activeOrCompleted.isEmpty else { continue }
+
+                let completed = activeOrCompleted.filter(\.isCompleted)
+                let deltas = completed.compactMap { session -> Double? in
+                    guard let delta = session.intensityDelta else { return nil }
+                    return Double(delta)
+                }
+                let avgDelta = deltas.isEmpty ? nil : deltas.reduce(0, +) / Double(deltas.count)
+                let lastUsedAt = activeOrCompleted
+                    .map { $0.completedAt ?? $0.updatedAt }
+                    .max()
+
+                result[frameworkId] = FrameworkUsageStats(
+                    frameworkId: frameworkId,
+                    completedCount: completed.count,
+                    lastUsedAt: lastUsedAt,
+                    avgDelta: avgDelta
+                )
+            }
+            return result
+        }
+    }
+
+    public func fetchResumeCandidate(withinHours: Int = 48, now: Date = Date()) throws -> ResumeSessionCandidate? {
+        try dbQueue.read { db in
+            let cutoff = now.addingTimeInterval(-Double(withinHours) * 3600)
+            let incompleteSessions = try ThinkingSession
+                .filter(Column("isCompleted") == false && Column("updatedAt") >= cutoff)
+                .order(Column("updatedAt").desc)
+                .fetchAll(db)
+
+            for session in incompleteSessions {
+                let takeCount = try VoiceTake
+                    .filter(Column("sessionId") == session.id)
+                    .fetchCount(db)
+                guard takeCount > 0,
+                      let framework = FrameworkCatalog.framework(withId: session.frameworkId) else {
+                    continue
+                }
+                return ResumeSessionCandidate(
+                    session: session,
+                    framework: framework,
+                    takeCount: takeCount
+                )
+            }
+            return nil
+        }
+    }
+
     /// Seeds realistic sample sessions when the database is empty so users can explore
     /// the vertical timeline spine and longitudinal intensity shift chart immediately.
     @discardableResult

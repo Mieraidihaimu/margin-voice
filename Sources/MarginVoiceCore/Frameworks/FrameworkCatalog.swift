@@ -9,6 +9,75 @@ public enum FrameworkCatalog {
         all.filter { $0.category == category }
     }
 
+    public static func filtered(
+        filter: FrameworkPickerFilter = .all,
+        query: String = "",
+        pinnedIds: [String] = [],
+        usageStats: [String: FrameworkUsageStats] = [:]
+    ) -> [ThinkingFramework] {
+        let base: [ThinkingFramework]
+        switch filter {
+        case .all:
+            base = all
+        case .pinned:
+            let pinnedSet = Set(pinnedIds)
+            let byId = Dictionary(uniqueKeysWithValues: all.map { ($0.id, $0) })
+            let ordered = pinnedIds.compactMap { byId[$0] }
+            let remaining = all.filter { pinnedSet.contains($0.id) && !ordered.contains($0) }
+            base = ordered + remaining
+        case .recent:
+            base = all
+                .filter { usageStats[$0.id]?.lastUsedAt != nil }
+                .sorted {
+                    (usageStats[$0.id]?.lastUsedAt ?? .distantPast) > (usageStats[$1.id]?.lastUsedAt ?? .distantPast)
+                }
+        case .quick:
+            base = all.filter { $0.estimatedMinutes <= 5 }
+        case .category(let category):
+            base = frameworks(in: category)
+        }
+
+        let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return base }
+
+        let terms = trimmed
+            .lowercased()
+            .split(whereSeparator: { $0.isWhitespace })
+            .map(String.init)
+        return base.filter { matches($0, terms: terms) }
+    }
+
+    public static func count(
+        for filter: FrameworkPickerFilter,
+        pinnedIds: [String],
+        usageStats: [String: FrameworkUsageStats]
+    ) -> Int {
+        filtered(filter: filter, query: "", pinnedIds: pinnedIds, usageStats: usageStats).count
+    }
+
+    public static func matches(_ framework: ThinkingFramework, query: String) -> Bool {
+        let terms = query
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+            .lowercased()
+            .split(whereSeparator: { $0.isWhitespace })
+            .map(String.init)
+        guard !terms.isEmpty else { return true }
+        return matches(framework, terms: terms)
+    }
+
+    private static func matches(_ framework: ThinkingFramework, terms: [String]) -> Bool {
+        let searchableText = ([
+            framework.name,
+            framework.purpose,
+            framework.category.displayName
+        ] + framework.triggerKeywords
+          + framework.steps.flatMap { [$0.roleBadge, $0.title] })
+            .joined(separator: " ")
+            .lowercased()
+
+        return terms.allSatisfy { searchableText.contains($0) }
+    }
+
     public static let all: [ThinkingFramework] = [
         cbtThoughtRecord,
         decatastrophizingAudit,
@@ -38,6 +107,7 @@ public enum FrameworkCatalog {
         purpose: "Interrupt catastrophic spirals by separating objective facts from automatic interpretations.",
         estimatedMinutes: 6,
         iconName: "scalemass",
+        triggerKeywords: ["spiral", "anxious", "catastrophize", "overthinking", "what if", "worry", "automatic thought", "panic"],
         steps: [
             FrameworkStepTemplate(
                 id: "cbt-1",
@@ -105,6 +175,7 @@ public enum FrameworkCatalog {
         purpose: "Shrink vague dread into a concrete survival plan and isolate what is actually within your control.",
         estimatedMinutes: 6,
         iconName: "scope",
+        triggerKeywords: ["worst case", "dread", "control", "helpless", "fear", "disaster", "uncertain", "doom"],
         steps: [
             FrameworkStepTemplate(
                 id: "decat-1",
@@ -172,6 +243,7 @@ public enum FrameworkCatalog {
         purpose: "Move through difficult or murky emotions using mindfulness—shifting from reactivity to curiosity.",
         estimatedMinutes: 5,
         iconName: "cloud.rain",
+        triggerKeywords: ["murky", "sad", "heavy", "emotion", "mindfulness", "self compassion", "triggered", "feelings"],
         steps: [
             FrameworkStepTemplate(
                 id: "rain-1",
@@ -228,6 +300,7 @@ public enum FrameworkCatalog {
         purpose: "Translate vague frustration or overwhelm into granular emotions, core needs, and values-aligned boundaries.",
         estimatedMinutes: 6,
         iconName: "heart.circle",
+        triggerKeywords: ["frustrated", "resentment", "needs", "values", "boundary", "irritated", "uneasy", "mood"],
         steps: [
             FrameworkStepTemplate(
                 id: "alv-1",
@@ -295,6 +368,7 @@ public enum FrameworkCatalog {
         purpose: "Stress-test an important decision before committing by surfacing blind spots and downstream ripple effects.",
         estimatedMinutes: 7,
         iconName: "arrow.triangle.branch",
+        triggerKeywords: ["decision", "risk", "blind spot", "launch", "regret", "consequences", "plan", "bet"],
         steps: [
             FrameworkStepTemplate(
                 id: "pm-1",
@@ -362,6 +436,7 @@ public enum FrameworkCatalog {
         purpose: "Break through mental paralysis or inherited assumptions by stripping a complex problem down to bedrock truths.",
         estimatedMinutes: 6,
         iconName: "cube.transparent",
+        triggerKeywords: ["stuck", "paralysis", "assumptions", "complex", "problem", "rethink", "blank slate", "basics"],
         steps: [
             FrameworkStepTemplate(
                 id: "fp-1",
@@ -418,6 +493,7 @@ public enum FrameworkCatalog {
         purpose: "Close open mental loops at the end of the day so your nervous system can switch off cleanly.",
         estimatedMinutes: 4,
         iconName: "moon.stars",
+        triggerKeywords: ["night", "sleep", "unwind", "open loops", "brain dump", "bedtime", "racing mind", "end of day"],
         steps: [
             FrameworkStepTemplate(
                 id: "ebd-1",
@@ -474,6 +550,7 @@ public enum FrameworkCatalog {
         purpose: "Dissolve sticky rumination, dread, or shame by separating bare facts from the mind's commentary.",
         estimatedMinutes: 5,
         iconName: "quote.bubble",
+        triggerKeywords: ["rumination", "shame", "looping", "spinning", "self talk", "story", "sticky thought", "guilt"],
         steps: [
             FrameworkStepTemplate(
                 id: "cd-1",
@@ -541,6 +618,7 @@ public enum FrameworkCatalog {
         purpose: "Down-regulate acute fight-or-flight stress and complete the physical stress cycle using breath, voice, and orientation.",
         estimatedMinutes: 4,
         iconName: "wind",
+        triggerKeywords: ["panic", "tight chest", "racing heart", "fight or flight", "calm down", "breath", "body", "acute stress"],
         steps: [
             FrameworkStepTemplate(
                 id: "svr-1",
@@ -597,6 +675,7 @@ public enum FrameworkCatalog {
         purpose: "Break acute daytime overload by rapidly dumping open loops, cutting non-essentials, and locking onto one move.",
         estimatedMinutes: 4,
         iconName: "checklist",
+        triggerKeywords: ["overwhelmed", "too much", "scattered", "urgent", "focus", "busy", "afternoon", "priority"],
         steps: [
             FrameworkStepTemplate(
                 id: "mot-1",
@@ -653,6 +732,7 @@ public enum FrameworkCatalog {
         purpose: "Dissolve inner conflict, self-criticism, or procrastination by separating from a reactive part and hearing what it protects.",
         estimatedMinutes: 6,
         iconName: "person.2",
+        triggerKeywords: ["inner critic", "procrastination", "conflict", "torn", "self sabotage", "perfectionism", "part of me"],
         steps: [
             FrameworkStepTemplate(
                 id: "ifs-1",
@@ -709,6 +789,7 @@ public enum FrameworkCatalog {
         purpose: "Transform interpersonal anger, hurt, or resentment into clear unmet needs and a doable boundary or spoken request.",
         estimatedMinutes: 5,
         iconName: "bubble.left.and.bubble.right",
+        triggerKeywords: ["anger", "argument", "hurt", "resentful", "boundary", "conversation", "conflict", "unmet need"],
         steps: [
             FrameworkStepTemplate(
                 id: "nvc-1",
@@ -765,6 +846,7 @@ public enum FrameworkCatalog {
         purpose: "Break decision paralysis and short-term emotional bias by zooming out across three time horizons.",
         estimatedMinutes: 5,
         iconName: "clock.badge.checkmark",
+        triggerKeywords: ["indecisive", "choice", "short term", "regret", "perspective", "10 minutes", "years", "bias"],
         steps: [
             FrameworkStepTemplate(
                 id: "td-1",
@@ -832,6 +914,7 @@ public enum FrameworkCatalog {
         purpose: "Unlock stuck goals, habits, or direction by naming how to guarantee failure or burnout—then eliminating those traps.",
         estimatedMinutes: 5,
         iconName: "arrow.uturn.backward.circle",
+        triggerKeywords: ["burnout", "failure", "habits", "stuck", "avoid", "anti-goal", "trap", "sabotage"],
         steps: [
             FrameworkStepTemplate(
                 id: "ia-1",
@@ -888,6 +971,7 @@ public enum FrameworkCatalog {
         purpose: "Turn a half-formed hunch or passing observation into a concrete, articulated idea with clear edges.",
         estimatedMinutes: 6,
         iconName: "lightbulb",
+        triggerKeywords: ["hunch", "spark", "new idea", "draft", "note", "observation", "brainstorm", "concept"],
         steps: [
             FrameworkStepTemplate(
                 id: "su-1",
@@ -944,6 +1028,7 @@ public enum FrameworkCatalog {
         purpose: "Push past the first obvious version of an idea using cross-domain analogies, radical constraints, and opinionated edges.",
         estimatedMinutes: 10,
         iconName: "shuffle",
+        triggerKeywords: ["creative", "analogy", "reframe", "unstick", "obvious", "constraint", "brainstorm", "novel"],
         steps: [
             FrameworkStepTemplate(
                 id: "lc-1",
@@ -1011,6 +1096,7 @@ public enum FrameworkCatalog {
         purpose: "Stress-test an argument or product bet by articulating its boldest claim and voicing the sharpest possible counter-case.",
         estimatedMinutes: 10,
         iconName: "text.magnifyingglass",
+        triggerKeywords: ["thesis", "argument", "debate", "counter", "critique", "conviction", "strategy", "claim"],
         steps: [
             FrameworkStepTemplate(
                 id: "tsc-1",
@@ -1078,6 +1164,7 @@ public enum FrameworkCatalog {
         purpose: "Shrink a sprawling concept into the smallest tangible prototype, draft, or experiment you can ship and learn from quickly.",
         estimatedMinutes: 8,
         iconName: "hammer",
+        triggerKeywords: ["prototype", "ship", "experiment", "mvp", "scope", "overbuilding", "launch", "test"],
         steps: [
             FrameworkStepTemplate(
                 id: "mvb-1",

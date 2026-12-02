@@ -167,4 +167,96 @@ final class FrameworkSessionTests: XCTestCase {
         XCTAssertTrue(md.contains("- **Clarity Shift:** 3/10 → 8/10 (+5)"))
         XCTAssertTrue(md.contains("> **Core Thesis & Next Move (The Pull Test):** Prototype append-only timestamped takes on a single step and inspect the Markdown output."))
     }
+
+    func testSymptomSearchAndFiltersAcrossCatalog() {
+        for framework in FrameworkCatalog.all {
+            XCTAssertFalse(framework.triggerKeywords.isEmpty, "Missing triggerKeywords on \(framework.id)")
+        }
+
+        let somaticMatches = FrameworkCatalog.filtered(query: "tight chest")
+        XCTAssertTrue(somaticMatches.contains(where: { $0.id == "somatic-vocal-reset" }))
+
+        let worstCaseMatches = FrameworkCatalog.filtered(query: "worst case")
+        XCTAssertTrue(worstCaseMatches.contains(where: { $0.id == "decatastrophizing-control-audit" }))
+
+        let quickItems = FrameworkCatalog.filtered(filter: .quick)
+        XCTAssertFalse(quickItems.isEmpty)
+        XCTAssertTrue(quickItems.allSatisfy { $0.estimatedMinutes <= 5 })
+
+        let pinnedOrdered = FrameworkCatalog.filtered(
+            filter: .pinned,
+            pinnedIds: ["minimum-viable-bet", "somatic-vocal-reset"]
+        )
+        XCTAssertEqual(pinnedOrdered.map(\.id), ["minimum-viable-bet", "somatic-vocal-reset"])
+    }
+
+    func testPinnedFrameworkStoreAndEveningQuickAccessNudge() {
+        let suiteName = "marginvoice.tests.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suiteName)!
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+
+        let initial = PinnedFrameworkStore.loadPinnedIds(userDefaults: defaults)
+        XCTAssertEqual(initial, PinnedFrameworkStore.starterIds)
+
+        // Removing all starter pins preserves the empty customized selection.
+        for id in initial {
+            _ = PinnedFrameworkStore.togglePin(frameworkId: id, userDefaults: defaults)
+        }
+        XCTAssertTrue(PinnedFrameworkStore.loadPinnedIds(userDefaults: defaults).isEmpty)
+
+        // Pinning a specific protocol persists in order.
+        let updated = PinnedFrameworkStore.togglePin(frameworkId: "pre-mortem-second-order", userDefaults: defaults)
+        XCTAssertEqual(updated, ["pre-mortem-second-order"])
+
+        // Evening nudge surfaces Evening Brain Dump after 8 PM if not completed today.
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(secondsFromGMT: 0)!
+        let eveningDate = calendar.date(from: DateComponents(year: 2026, month: 12, day: 2, hour: 21, minute: 0))!
+        let quickEvening = PinnedFrameworkStore.quickAccessFrameworks(
+            from: FrameworkCatalog.all,
+            pinnedIds: updated,
+            usageStats: [:],
+            now: eveningDate,
+            calendar: calendar
+        )
+        XCTAssertEqual(quickEvening.map(\.id), ["pre-mortem-second-order", "evening-brain-dump"])
+    }
+
+    func testUsageStatsAndResumeCandidateIgnoreEmptySessions() throws {
+        let db = try DatabaseManager(path: nil)
+        let store = SessionStore(databaseManager: db)
+        let cbt = FrameworkCatalog.cbtThoughtRecord
+        let seed = FrameworkCatalog.seedUnpacking
+
+        // Completed CBT sessions (2x) produce formatted intensity stats.
+        let s1 = try store.createSession(framework: cbt, title: "Worry 1", intensityPre: 8)
+        _ = try store.addVoiceTake(sessionId: s1.id, step: cbt.steps[0], transcript: "Take 1", durationSeconds: 2.0)
+        _ = try store.completeSession(sessionId: s1.id, intensityPost: 5)
+
+        let s2 = try store.createSession(framework: cbt, title: "Worry 2", intensityPre: 7)
+        _ = try store.addVoiceTake(sessionId: s2.id, step: cbt.steps[0], transcript: "Take 2", durationSeconds: 2.0)
+        _ = try store.completeSession(sessionId: s2.id, intensityPost: 4)
+
+        // Empty incomplete session should be ignored as a resume candidate.
+        _ = try store.createSession(framework: seed, title: "Empty draft")
+        XCTAssertNil(try store.fetchResumeCandidate())
+
+        // Incomplete session with at least one take should be surfaced.
+        let activeSeed = try store.createSession(framework: seed, title: "Active seed")
+        _ = try store.addVoiceTake(sessionId: activeSeed.id, step: seed.steps[0], transcript: "Initial hunch", durationSeconds: 3.0)
+        _ = try store.updateCurrentStep(sessionId: activeSeed.id, stepIndex: 1)
+
+        let resume = try store.fetchResumeCandidate()
+        XCTAssertEqual(resume?.session.id, activeSeed.id)
+        XCTAssertEqual(resume?.currentStepNumber, 2)
+        XCTAssertEqual(resume?.totalSteps, seed.steps.count)
+
+        let stats = try store.fetchFrameworkUsageStats()
+        let cbtStats = try XCTUnwrap(stats[cbt.id])
+        XCTAssertEqual(cbtStats.completedCount, 2)
+        XCTAssertEqual(cbtStats.formattedDelta(for: .intensity), "Avg −3 intensity")
+
+        let recentFrameworks = FrameworkCatalog.filtered(filter: .recent, usageStats: stats)
+        XCTAssertEqual(recentFrameworks.first?.id, seed.id)
+    }
 }

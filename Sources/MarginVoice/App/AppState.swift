@@ -30,6 +30,14 @@ public final class AppState: NSObject, ObservableObject, AVAudioPlayerDelegate {
     @Published public var expandedStepIds: Set<String> = []
     @Published public var historyCategoryFilter: FrameworkCategory?
     @Published public var historyHighReliefOnly: Bool = false
+    @Published public var frameworkSearchText: String = ""
+    @Published public var frameworkFilter: FrameworkPickerFilter = .all
+    @Published public var pinnedFrameworkIds: [String] = PinnedFrameworkStore.loadPinnedIds()
+    @Published public var frameworkUsageStats: [String: FrameworkUsageStats] = [:]
+    @Published public var resumeCandidate: ResumeSessionCandidate?
+    @Published public var dismissedResumeSessionIds: Set<String> = []
+    @Published public var inspectedFramework: ThinkingFramework? = FrameworkCatalog.all.first
+    @Published public var isFrameworkInspectorPresented: Bool = false
 
     // MARK: - Check-In Sheets
     @Published public var isCompletionCheckInPresented: Bool = false
@@ -62,6 +70,38 @@ public final class AppState: NSObject, ObservableObject, AVAudioPlayerDelegate {
         guard let detail = activeDetail else { return nil }
         let idx = min(max(0, detail.session.currentStepIndex), max(0, detail.framework.steps.count - 1))
         return detail.framework.steps.indices.contains(idx) ? detail.framework.steps[idx] : nil
+    }
+
+    public var filteredFrameworks: [ThinkingFramework] {
+        FrameworkCatalog.filtered(
+            filter: frameworkFilter,
+            query: frameworkSearchText,
+            pinnedIds: pinnedFrameworkIds,
+            usageStats: frameworkUsageStats
+        )
+    }
+
+    public var quickAccessFrameworks: [ThinkingFramework] {
+        PinnedFrameworkStore.quickAccessFrameworks(
+            from: frameworks,
+            pinnedIds: pinnedFrameworkIds,
+            usageStats: frameworkUsageStats
+        )
+    }
+
+    public func isPinned(_ frameworkId: String) -> Bool {
+        pinnedFrameworkIds.contains(frameworkId)
+    }
+
+    public func togglePin(frameworkId: String) {
+        pinnedFrameworkIds = PinnedFrameworkStore.togglePin(frameworkId: frameworkId)
+    }
+
+    public func dismissResumeCandidate() {
+        if let id = resumeCandidate?.id {
+            dismissedResumeSessionIds.insert(id)
+        }
+        resumeCandidate = nil
     }
 
     public var filteredTimelineSummaries: [SessionTimelineSummary] {
@@ -151,6 +191,13 @@ public final class AppState: NSObject, ObservableObject, AVAudioPlayerDelegate {
     public func refreshHistory() {
         do {
             timelineSummaries = try sessionStore.fetchTimelineSummaries()
+            frameworkUsageStats = try sessionStore.fetchFrameworkUsageStats()
+            if let candidate = try sessionStore.fetchResumeCandidate(),
+               !dismissedResumeSessionIds.contains(candidate.id) {
+                resumeCandidate = candidate
+            } else {
+                resumeCandidate = nil
+            }
         } catch {
             errorMessage = "Could not load sessions: \(error.localizedDescription)"
         }

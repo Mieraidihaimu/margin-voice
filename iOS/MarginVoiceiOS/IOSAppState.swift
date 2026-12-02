@@ -27,6 +27,13 @@ final class IOSAppState: NSObject, ObservableObject, AVAudioPlayerDelegate {
     @Published var expandedStepIds: Set<String> = []
     @Published var historyCategoryFilter: FrameworkCategory?
     @Published var historyHighReliefOnly: Bool = false
+    @Published var frameworkSearchText: String = ""
+    @Published var frameworkFilter: FrameworkPickerFilter = .all
+    @Published var pinnedFrameworkIds: [String] = PinnedFrameworkStore.loadPinnedIds()
+    @Published var frameworkUsageStats: [String: FrameworkUsageStats] = [:]
+    @Published var resumeCandidate: ResumeSessionCandidate?
+    @Published var dismissedResumeSessionIds: Set<String> = []
+    @Published var previewedFramework: ThinkingFramework?
 
     var isEditingTake: Bool {
         editingTakeId != nil
@@ -59,6 +66,39 @@ final class IOSAppState: NSObject, ObservableObject, AVAudioPlayerDelegate {
         guard let detail = activeDetail else { return nil }
         let idx = min(max(0, detail.session.currentStepIndex), max(0, detail.framework.steps.count - 1))
         return detail.framework.steps.indices.contains(idx) ? detail.framework.steps[idx] : nil
+    }
+
+    var filteredFrameworks: [ThinkingFramework] {
+        FrameworkCatalog.filtered(
+            filter: frameworkFilter,
+            query: frameworkSearchText,
+            pinnedIds: pinnedFrameworkIds,
+            usageStats: frameworkUsageStats
+        )
+    }
+
+    var quickAccessFrameworks: [ThinkingFramework] {
+        PinnedFrameworkStore.quickAccessFrameworks(
+            from: frameworks,
+            pinnedIds: pinnedFrameworkIds,
+            usageStats: frameworkUsageStats
+        )
+    }
+
+    func isPinned(_ frameworkId: String) -> Bool {
+        pinnedFrameworkIds.contains(frameworkId)
+    }
+
+    func togglePin(frameworkId: String) {
+        pinnedFrameworkIds = PinnedFrameworkStore.togglePin(frameworkId: frameworkId)
+        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+    }
+
+    func dismissResumeCandidate() {
+        if let id = resumeCandidate?.id {
+            dismissedResumeSessionIds.insert(id)
+        }
+        resumeCandidate = nil
     }
 
     var filteredTimelineSummaries: [SessionTimelineSummary] {
@@ -127,12 +167,20 @@ final class IOSAppState: NSObject, ObservableObject, AVAudioPlayerDelegate {
     func refreshHistory() {
         do {
             timelineSummaries = try sessionStore.fetchTimelineSummaries()
+            frameworkUsageStats = try sessionStore.fetchFrameworkUsageStats()
+            if let candidate = try sessionStore.fetchResumeCandidate(),
+               !dismissedResumeSessionIds.contains(candidate.id) {
+                resumeCandidate = candidate
+            } else {
+                resumeCandidate = nil
+            }
         } catch {
             errorMessage = "Could not load sessions: \(error.localizedDescription)"
         }
     }
 
     func startSession(framework: ThinkingFramework, customTitle: String? = nil, intensityPre: Int? = nil) {
+        previewedFramework = nil
         do {
             let session = try sessionStore.createSession(
                 framework: framework,

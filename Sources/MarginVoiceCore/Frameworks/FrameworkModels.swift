@@ -152,6 +152,7 @@ public struct ThinkingFramework: Codable, Hashable, Identifiable, Sendable {
     public let purpose: String
     public let estimatedMinutes: Int
     public let iconName: String
+    public let triggerKeywords: [String]
     public let steps: [FrameworkStepTemplate]
 
     public init(
@@ -161,6 +162,7 @@ public struct ThinkingFramework: Codable, Hashable, Identifiable, Sendable {
         purpose: String,
         estimatedMinutes: Int,
         iconName: String,
+        triggerKeywords: [String] = [],
         steps: [FrameworkStepTemplate]
     ) {
         self.id = id
@@ -169,7 +171,173 @@ public struct ThinkingFramework: Codable, Hashable, Identifiable, Sendable {
         self.purpose = purpose
         self.estimatedMinutes = estimatedMinutes
         self.iconName = iconName
+        self.triggerKeywords = triggerKeywords
         self.steps = steps
+    }
+}
+
+public enum FrameworkPickerFilter: Hashable, Identifiable, Sendable {
+    case all
+    case pinned
+    case recent
+    case quick
+    case category(FrameworkCategory)
+
+    public static var allCases: [FrameworkPickerFilter] {
+        [.all, .pinned, .recent, .quick] + FrameworkCategory.allCases.map { .category($0) }
+    }
+
+    public var id: String {
+        switch self {
+        case .all: return "all"
+        case .pinned: return "pinned"
+        case .recent: return "recent"
+        case .quick: return "quick"
+        case .category(let category): return "cat_\(category.rawValue)"
+        }
+    }
+
+    public var displayName: String {
+        switch self {
+        case .all: return "All"
+        case .pinned: return "Pinned"
+        case .recent: return "Recent"
+        case .quick: return "≤ 5 min"
+        case .category(let category): return category.displayName
+        }
+    }
+
+    public var systemImage: String {
+        switch self {
+        case .all: return "square.grid.2x2"
+        case .pinned: return "pin.fill"
+        case .recent: return "clock.arrow.circlepath"
+        case .quick: return "bolt.fill"
+        case .category(let category): return category.systemImage
+        }
+    }
+}
+
+public struct FrameworkUsageStats: Hashable, Sendable {
+    public let frameworkId: String
+    public let completedCount: Int
+    public let lastUsedAt: Date?
+    public let avgDelta: Double?
+
+    public init(
+        frameworkId: String,
+        completedCount: Int,
+        lastUsedAt: Date?,
+        avgDelta: Double?
+    ) {
+        self.frameworkId = frameworkId
+        self.completedCount = completedCount
+        self.lastUsedAt = lastUsedAt
+        self.avgDelta = avgDelta
+    }
+
+    public func formattedDelta(for style: CheckInStyle) -> String? {
+        guard completedCount >= 2, let avgDelta else { return nil }
+        let absVal = abs(avgDelta)
+        let number = absVal.truncatingRemainder(dividingBy: 1) < 0.05
+            ? String(format: "%.0f", absVal)
+            : String(format: "%.1f", absVal)
+        let sign = avgDelta < 0 ? "−" : (avgDelta > 0 ? "+" : "")
+        return "Avg \(sign)\(number) \(style.metricName.lowercased())"
+    }
+}
+
+public struct ResumeSessionCandidate: Identifiable, Hashable, Sendable {
+    public var id: String { session.id }
+    public let session: ThinkingSession
+    public let framework: ThinkingFramework
+    public let takeCount: Int
+
+    public var currentStepNumber: Int {
+        guard !framework.steps.isEmpty else { return 1 }
+        return min(framework.steps.count, max(1, session.currentStepIndex + 1))
+    }
+
+    public var totalSteps: Int {
+        framework.steps.count
+    }
+
+    public init(session: ThinkingSession, framework: ThinkingFramework, takeCount: Int) {
+        self.session = session
+        self.framework = framework
+        self.takeCount = takeCount
+    }
+}
+
+public enum PinnedFrameworkStore {
+    public static let starterIds = [
+        "somatic-vocal-reset",
+        "cbt-thought-record",
+        "evening-brain-dump"
+    ]
+
+    private static let idsKey = "marginvoice.pinnedFrameworkIDs.v1"
+    private static let customizedKey = "marginvoice.hasCustomizedPinnedFrameworks.v1"
+
+    public static func loadPinnedIds(userDefaults: UserDefaults = .standard) -> [String] {
+        if !userDefaults.bool(forKey: customizedKey) {
+            return starterIds
+        }
+        return userDefaults.stringArray(forKey: idsKey) ?? []
+    }
+
+    @discardableResult
+    public static func togglePin(
+        frameworkId: String,
+        userDefaults: UserDefaults = .standard
+    ) -> [String] {
+        var current = loadPinnedIds(userDefaults: userDefaults)
+        if let idx = current.firstIndex(of: frameworkId) {
+            current.remove(at: idx)
+        } else {
+            current.append(frameworkId)
+        }
+        savePinnedIds(current, userDefaults: userDefaults)
+        return current
+    }
+
+    public static func savePinnedIds(_ ids: [String], userDefaults: UserDefaults = .standard) {
+        userDefaults.set(true, forKey: customizedKey)
+        userDefaults.set(ids, forKey: idsKey)
+    }
+
+    public static func quickAccessFrameworks(
+        from all: [ThinkingFramework],
+        pinnedIds: [String],
+        usageStats: [String: FrameworkUsageStats],
+        now: Date = Date(),
+        calendar: Calendar = .current
+    ) -> [ThinkingFramework] {
+        let byId = Dictionary(uniqueKeysWithValues: all.map { ($0.id, $0) })
+        var result: [ThinkingFramework] = pinnedIds.compactMap { byId[$0] }
+
+        if result.isEmpty {
+            result = all
+                .filter { usageStats[$0.id]?.lastUsedAt != nil }
+                .sorted {
+                    (usageStats[$0.id]?.lastUsedAt ?? .distantPast) > (usageStats[$1.id]?.lastUsedAt ?? .distantPast)
+                }
+                .prefix(3)
+                .map { $0 }
+        }
+
+        // Subtle evening nudge: surface Evening Brain Dump after 8 PM if not completed today.
+        let hour = calendar.component(.hour, from: now)
+        if hour >= 20,
+           let evening = byId["evening-brain-dump"],
+           !result.contains(where: { $0.id == evening.id }) {
+            let completedToday = usageStats[evening.id]?.lastUsedAt.map { calendar.isDate($0, inSameDayAs: now) } ?? false
+            if !completedToday && result.count < 4 {
+                result.append(evening)
+            }
+        }
+
+        return result
     }
 }
 
