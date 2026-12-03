@@ -7,6 +7,7 @@ import UniformTypeIdentifiers
 
 public enum MacNavigationDestination: Hashable {
     case frameworks
+    case writing
     case history
     case session(String)
 }
@@ -19,6 +20,14 @@ public final class AppState: NSObject, ObservableObject, AVAudioPlayerDelegate {
     private let audioRecorder = AudioRecorder()
     private let hotkeyMonitor = HotkeyMonitor()
     private let transcriber = WhisperTranscriber()
+    public lazy var writingState: WritingPracticeState = WritingPracticeState(
+        databaseManager: databaseManager,
+        audioRecorder: audioRecorder,
+        transcriber: transcriber,
+        modelNameProvider: { [weak self] in
+            self?.selectedModelName ?? WhisperTranscriber.defaultModelName
+        }
+    )
     private lazy var hudController = FloatingHUDController(appState: self)
 
     // MARK: - Navigation & Library
@@ -152,6 +161,7 @@ public final class AppState: NSObject, ObservableObject, AVAudioPlayerDelegate {
         if let idx = args.firstIndex(of: "--launch-view"), args.indices.contains(idx + 1) {
             switch args[idx + 1] {
             case "frameworks": destination = .frameworks
+            case "writing": destination = .writing
             case "history": destination = .history
             case "session":
                 if let first = timelineSummaries.first {

@@ -48,6 +48,20 @@ public final class DatabaseManager: Sendable {
         return dir
     }
 
+    public static func practiceAudioDirectoryURL() throws -> URL {
+        let appSupport = try FileManager.default.url(
+            for: .applicationSupportDirectory,
+            in: .userDomainMask,
+            appropriateFor: nil,
+            create: true
+        )
+        let dir = appSupport
+            .appendingPathComponent("MarginVoice", isDirectory: true)
+            .appendingPathComponent("PracticeClips", isDirectory: true)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        return dir
+    }
+
     private static var migrator: DatabaseMigrator {
         var migrator = DatabaseMigrator()
 
@@ -141,6 +155,32 @@ public final class DatabaseManager: Sendable {
                 on: "voice_takes",
                 columns: ["sessionId", "stepIndex", "createdAt"]
             )
+        }
+
+        migrator.registerMigration("v3_writing_practice") { db in
+            try db.create(table: "writing_attempt") { t in
+                t.primaryKey("id", .text).notNull()
+                t.column("bite_id", .text).notNull().indexed()
+                t.column("drill_id", .text).notNull()
+                t.column("input_mode", .text).notNull()
+                t.column("transcript", .text).notNull()
+                t.column("audio_filename", .text)
+                t.column("duration_seconds", .double).notNull().defaults(to: 0)
+                t.column("rubric_results_json", .text).notNull()
+                t.column("rubric_score", .double).notNull()
+                t.column("confidence", .integer).notNull()
+                t.column("reflection_note", .text)
+                t.column("created_at", .datetime).notNull().indexed()
+            }
+
+            try db.create(table: "writing_mastery") { t in
+                t.primaryKey("bite_id", .text).notNull()
+                t.column("attempts_count", .integer).notNull().defaults(to: 0)
+                t.column("leitner_box", .integer).notNull().defaults(to: 0)
+                t.column("last_rubric_score", .double).notNull().defaults(to: 0)
+                t.column("last_practiced_at", .datetime)
+                t.column("next_review_at", .datetime).indexed()
+            }
         }
 
         return migrator

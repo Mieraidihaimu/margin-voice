@@ -32,6 +32,20 @@ struct IOSRootView: View {
             }
             .tag(IOSTab.frameworks)
 
+            NavigationStack {
+                IOSWritingPracticeView(
+                    practiceState: appState.writingState,
+                    whisperState: appState.whisperState
+                )
+                .navigationTitle("Practice")
+                .toolbar { settingsToolbarItem }
+            }
+            .tabItem {
+                Label("Practice", systemImage: "text.quote")
+            }
+            .badge(appState.writingState.overview.dueCount)
+            .tag(IOSTab.writing)
+
             NavigationStack(path: $appState.historyNavPath) {
                 IOSHistoryTimelineView(appState: appState)
                     .navigationTitle("Timeline")
@@ -57,6 +71,17 @@ struct IOSRootView: View {
         }
         .sheet(isPresented: $appState.isSettingsPresented) {
             IOSSettingsSheet(appState: appState)
+        }
+        .fullScreenCover(
+            isPresented: Binding(
+                get: { appState.writingState.activeBite != nil },
+                set: { if !$0 { appState.writingState.closeActiveBite() } }
+            )
+        ) {
+            IOSWritingBiteFlowView(
+                practiceState: appState.writingState,
+                whisperState: appState.whisperState
+            )
         }
         .alert(
             "MarginVoice",

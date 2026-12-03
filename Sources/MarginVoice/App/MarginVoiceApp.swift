@@ -30,6 +30,11 @@ struct MarginVoiceApp: App {
                 }
                 .keyboardShortcut("n", modifiers: .command)
 
+                Button("Writing Practice") {
+                    appState.destination = .writing
+                }
+                .keyboardShortcut("w", modifiers: [.command, .shift])
+
                 Button("Longitudinal Timeline") {
                     appState.destination = .history
                 }
@@ -77,6 +82,11 @@ struct MainContentView: View {
             switch appState.destination {
             case .frameworks:
                 FrameworkPickerView(appState: appState)
+            case .writing:
+                WritingPracticeView(
+                    practiceState: appState.writingState,
+                    whisperState: appState.whisperState
+                )
             case .history:
                 LongitudinalTimelineView(appState: appState)
             case .session(let id):
@@ -141,6 +151,19 @@ struct MainContentView: View {
             Section("Workspace") {
                 Label("Frameworks", systemImage: "square.grid.2x2")
                     .tag(MacNavigationDestination.frameworks)
+                HStack {
+                    Label("Writing Practice", systemImage: "text.quote")
+                    Spacer()
+                    if appState.writingState.overview.dueCount > 0 {
+                        Text("\(appState.writingState.overview.dueCount)")
+                            .font(.caption2.weight(.bold))
+                            .padding(.horizontal, 6)
+                            .padding(.vertical, 2)
+                            .background(Color.accentColor.opacity(0.18), in: Capsule())
+                            .foregroundStyle(Color.accentColor)
+                    }
+                }
+                .tag(MacNavigationDestination.writing)
                 Label("History & Shifts", systemImage: "chart.xyaxis.line")
                     .tag(MacNavigationDestination.history)
             }
@@ -213,6 +236,8 @@ struct SettingsView: View {
             }
 
             Toggle("Save recorded audio clips (.wav)", isOn: $appState.saveAudioClips)
+
+            Toggle("Keep writing practice audio (.wav)", isOn: $appState.writingState.keepPracticeAudio)
 
             HStack {
                 Text("Status:")

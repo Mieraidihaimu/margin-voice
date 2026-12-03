@@ -635,6 +635,7 @@ struct IOSSettingsSheet: View {
 
                 Section("Audio") {
                     Toggle("Save audio clips (.wav)", isOn: $appState.saveAudioClips)
+                    Toggle("Keep writing practice audio (.wav)", isOn: $appState.writingState.keepPracticeAudio)
                 }
             }
             .navigationTitle("Settings")
