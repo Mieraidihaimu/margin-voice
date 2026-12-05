@@ -230,6 +230,16 @@ struct ReadingPracticeView: View {
                         }
                         .labelsHidden()
                         .frame(width: 110)
+
+                        Picker("Grouping", selection: $readingState.chunkingStrategy) {
+                            ForEach(ChunkingStrategy.allCases) { strategy in
+                                Text(strategy.displayName).tag(strategy)
+                            }
+                        }
+                        .labelsHidden()
+                        .pickerStyle(.segmented)
+                        .frame(width: 165)
+                        .help(readingState.chunkingStrategy.subtitle)
                     }
                 }
 

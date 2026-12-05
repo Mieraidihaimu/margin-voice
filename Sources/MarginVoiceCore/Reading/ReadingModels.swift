@@ -88,6 +88,27 @@ public enum ReadingMode: String, Codable, CaseIterable, Sendable, Identifiable {
     }
 }
 
+public enum ChunkingStrategy: String, Codable, CaseIterable, Sendable, Identifiable {
+    case semantic
+    case fixed
+
+    public var id: String { rawValue }
+
+    public var displayName: String {
+        switch self {
+        case .semantic: return "Semantic"
+        case .fixed: return "Fixed"
+        }
+    }
+
+    public var subtitle: String {
+        switch self {
+        case .semantic: return "Groups noun, verb, and prepositional phrases naturally"
+        case .fixed: return "Splits strictly every N words"
+        }
+    }
+}
+
 public enum PassageSource: String, Codable, Sendable {
     case builtIn
     case importedDocument

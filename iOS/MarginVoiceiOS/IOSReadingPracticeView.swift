@@ -260,6 +260,26 @@ struct IOSReadingPracticeView: View {
                 }
             }
 
+            if !readingState.selectedMode.locksSingleWord {
+                HStack {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Phrase Grouping")
+                            .font(.subheadline.weight(.medium))
+                        Text(readingState.chunkingStrategy.subtitle)
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
+                    }
+                    Spacer()
+                    Picker("Grouping", selection: $readingState.chunkingStrategy) {
+                        ForEach(ChunkingStrategy.allCases) { strategy in
+                            Text(strategy.displayName).tag(strategy)
+                        }
+                    }
+                    .pickerStyle(.segmented)
+                    .frame(width: 170)
+                }
+            }
+
             Toggle("Punctuation pauses", isOn: $readingState.punctuationPausesEnabled)
                 .font(.subheadline.weight(.medium))
                 .tint(.teal)

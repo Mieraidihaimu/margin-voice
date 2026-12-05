@@ -13,6 +13,7 @@ public struct ReadingActiveSession: Sendable {
     public var mode: ReadingMode
     public var targetWPM: Int
     public var chunkSize: Int
+    public var chunkingStrategy: ChunkingStrategy
     public var punctuationPausesEnabled: Bool
     public var stage: ReadingDrillStage
     public var blocks: [ReaderBlock]
@@ -38,6 +39,7 @@ public struct ReadingActiveSession: Sendable {
         mode: ReadingMode,
         targetWPM: Int,
         chunkSize: Int,
+        chunkingStrategy: ChunkingStrategy = .semantic,
         punctuationPausesEnabled: Bool,
         blocks: [ReaderBlock],
         chunks: [TextChunk]
@@ -47,6 +49,7 @@ public struct ReadingActiveSession: Sendable {
         self.mode = mode
         self.targetWPM = targetWPM
         self.chunkSize = chunkSize
+        self.chunkingStrategy = chunkingStrategy
         self.punctuationPausesEnabled = punctuationPausesEnabled
         self.stage = .reading
         self.blocks = blocks
@@ -85,6 +88,7 @@ public final class ReadingPracticeState: ObservableObject {
     }
     @Published public var targetWPM: Int = ReadingMode.guidedPacer.defaultTargetWPM
     @Published public var chunkSize: Int = ReadingMode.guidedPacer.defaultChunkSize
+    @Published public var chunkingStrategy: ChunkingStrategy = .semantic
     @Published public var punctuationPausesEnabled: Bool = true
     @Published public var searchText: String = ""
     @Published public var difficultyFilter: Int? = nil
@@ -237,9 +241,11 @@ public final class ReadingPracticeState: ObservableObject {
             sourceKind: .markdown
         )
         let effectiveChunkSize = selectedMode.locksSingleWord ? 1 : max(1, min(4, chunkSize))
+        let effectiveStrategy: ChunkingStrategy = selectedMode.locksSingleWord ? .fixed : chunkingStrategy
         let chunks = ReadingChunker.chunk(
             document: parsed,
             chunkSize: effectiveChunkSize,
+            strategy: effectiveStrategy,
             collapseCodeBlocks: true
         )
 
@@ -254,6 +260,7 @@ public final class ReadingPracticeState: ObservableObject {
             mode: selectedMode,
             targetWPM: ReadingPacerMath.clampedWPM(targetWPM),
             chunkSize: effectiveChunkSize,
+            chunkingStrategy: effectiveStrategy,
             punctuationPausesEnabled: punctuationPausesEnabled,
             blocks: parsed.blocks,
             chunks: chunks

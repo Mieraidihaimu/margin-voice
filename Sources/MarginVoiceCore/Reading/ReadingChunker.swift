@@ -19,19 +19,38 @@ public enum ReadingChunker {
         "way", "thing", "time", "year", "people", "man", "day", "part", "example", "case"
     ]
 
+    private static let leadingPhraseWords: Set<String> = [
+        "the", "a", "an", "this", "that", "these", "those",
+        "my", "your", "his", "her", "its", "our", "their",
+        "each", "every", "some", "any", "no", "such",
+        "in", "on", "at", "by", "for", "of", "with", "from", "to",
+        "into", "onto", "through", "during", "before", "after", "about",
+        "between", "among", "across", "under", "over", "without", "within",
+        "and", "but", "or", "yet", "so", "nor",
+        "because", "although", "though", "while", "since", "unless", "until", "when", "where",
+        "if", "which", "who", "whom", "whose"
+    ]
+
     public static func chunk(
         markdown: String,
         title: String? = nil,
         chunkSize: Int = 3,
+        strategy: ChunkingStrategy = .semantic,
         collapseCodeBlocks: Bool = true
     ) -> [TextChunk] {
         let parsed = DocumentParser.parseText(markdown, title: title, sourceKind: .markdown)
-        return chunk(document: parsed, chunkSize: chunkSize, collapseCodeBlocks: collapseCodeBlocks)
+        return chunk(
+            document: parsed,
+            chunkSize: chunkSize,
+            strategy: strategy,
+            collapseCodeBlocks: collapseCodeBlocks
+        )
     }
 
     public static func chunk(
         document: ParsedDocument,
         chunkSize: Int = 3,
+        strategy: ChunkingStrategy = .semantic,
         collapseCodeBlocks: Bool = true
     ) -> [TextChunk] {
         let clampedSize = max(1, min(4, chunkSize))
@@ -74,7 +93,14 @@ public enum ReadingChunker {
                 let words = tokenizeWords(sentence)
                 guard !words.isEmpty else { continue }
 
-                let grouped = groupWordsIntoPhrases(words, maxChunkSize: clampedSize)
+                let grouped: [[String]]
+                switch strategy {
+                case .semantic:
+                    grouped = groupWordsSemantically(words, maxChunkSize: clampedSize)
+                case .fixed:
+                    grouped = groupWordsFixed(words, maxChunkSize: clampedSize)
+                }
+
                 for (gIdx, phraseWords) in grouped.enumerated() {
                     let isLastPhraseInSentence = (gIdx == grouped.count - 1)
                     let phraseText = phraseWords.joined(separator: " ")
@@ -341,7 +367,7 @@ public enum ReadingChunker {
             .map(String.init)
     }
 
-    private static func groupWordsIntoPhrases(_ words: [String], maxChunkSize: Int) -> [[String]] {
+    private static func groupWordsFixed(_ words: [String], maxChunkSize: Int) -> [[String]] {
         guard maxChunkSize > 1 else {
             return words.map { [$0] }
         }
@@ -350,15 +376,7 @@ public enum ReadingChunker {
         var current: [String] = []
 
         for word in words {
-            let lower = word.lowercased().trimmingCharacters(in: CharacterSet.alphanumerics.inverted)
-            if !current.isEmpty && current.count >= 2 && clauseStarters.contains(lower) {
-                phrases.append(current)
-                current = [word]
-                continue
-            }
-
             current.append(word)
-
             let endsWithPunctuation = word.last.map { ",;:—–.!?…)".contains($0) } ?? false
             if current.count >= maxChunkSize || endsWithPunctuation {
                 phrases.append(current)
@@ -371,6 +389,113 @@ public enum ReadingChunker {
         }
 
         return phrases
+    }
+
+    private static func groupWordsSemantically(_ words: [String], maxChunkSize: Int) -> [[String]] {
+        guard maxChunkSize > 1 else {
+            return words.map { [$0] }
+        }
+
+        let lexicalTags = tagLexicalClasses(for: words)
+        var phrases: [[String]] = []
+        var current: [String] = []
+        var currentTags: [NLTag?] = []
+
+        func flushAll() {
+            guard !current.isEmpty else { return }
+            phrases.append(current)
+            current.removeAll(keepingCapacity: true)
+            currentTags.removeAll(keepingCapacity: true)
+        }
+
+        func flushKeepingTrailingAnchorIfNeeded() {
+            if current.count >= 2,
+               let lastWord = current.last,
+               let lastTag = currentTags.last,
+               isPhraseAnchor(word: lastWord, tag: lastTag),
+               !(lastWord.last.map { ",;:—–.!?…)".contains($0) } ?? false) {
+                let emitted = Array(current.dropLast())
+                phrases.append(emitted)
+                current = [lastWord]
+                currentTags = [lastTag]
+            } else {
+                flushAll()
+            }
+        }
+
+        for (idx, word) in words.enumerated() {
+            let tag = lexicalTags[idx]
+
+            if !current.isEmpty {
+                let prevWord = current[current.count - 1]
+                let prevTag = currentTags[currentTags.count - 1]
+                let prevIsAnchor = isPhraseAnchor(word: prevWord, tag: prevTag)
+
+                if !prevIsAnchor && current.count >= 2 {
+                    let startsPrepositionalOrClause = isClauseOrPrepBoundary(word: word, tag: tag)
+                    let startsPredicateFromNounSubject = (prevTag == .noun) && (tag == .verb)
+                    let startsDeterminerNounAfterVerb = (prevTag == .verb) && (tag == .determiner)
+
+                    if startsPrepositionalOrClause || startsPredicateFromNounSubject || startsDeterminerNounAfterVerb {
+                        flushAll()
+                    }
+                }
+
+                if current.count >= maxChunkSize {
+                    flushKeepingTrailingAnchorIfNeeded()
+                }
+            }
+
+            current.append(word)
+            currentTags.append(tag)
+
+            let endsWithPunctuation = word.last.map { ",;:—–.!?…)".contains($0) } ?? false
+            if endsWithPunctuation {
+                flushAll()
+            } else if current.count >= maxChunkSize {
+                flushKeepingTrailingAnchorIfNeeded()
+            }
+        }
+
+        flushAll()
+        return phrases
+    }
+
+    private static func tagLexicalClasses(for words: [String]) -> [NLTag?] {
+        let joined = words.joined(separator: " ")
+        let tagger = NLTagger(tagSchemes: [.lexicalClass])
+        tagger.string = joined
+
+        var result: [NLTag?] = []
+        result.reserveCapacity(words.count)
+        var cursor = joined.startIndex
+
+        for word in words {
+            if let range = joined.range(of: word, range: cursor..<joined.endIndex) {
+                let (tag, _) = tagger.tag(at: range.lowerBound, unit: .word, scheme: .lexicalClass)
+                result.append(tag)
+                cursor = range.upperBound
+            } else {
+                result.append(nil)
+            }
+        }
+        return result
+    }
+
+    private static func isPhraseAnchor(word: String, tag: NLTag?) -> Bool {
+        let lower = word.lowercased().trimmingCharacters(in: CharacterSet.alphanumerics.inverted)
+        if leadingPhraseWords.contains(lower) {
+            return true
+        }
+        return tag == .determiner || tag == .preposition || tag == .conjunction
+    }
+
+    private static func isClauseOrPrepBoundary(word: String, tag: NLTag?) -> Bool {
+        let lower = word.lowercased().trimmingCharacters(in: CharacterSet.alphanumerics.inverted)
+        if clauseStarters.contains(lower) {
+            return true
+        }
+        return tag == .preposition || tag == .conjunction
     }
 
     private static func renderBlocksToMarkdown(_ blocks: [ReaderBlock]) -> String {

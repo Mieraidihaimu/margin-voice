@@ -54,6 +54,34 @@ final class ReadingTrainingTests: XCTestCase {
         XCTAssertTrue(ReadingMode.singleWordORP.usesRSVPStage)
     }
 
+    func testSemanticChunkingKeepsPrepositionalAndDeterminerPhrasesIntact() {
+        let text = "Most readers assume their eyes sweep smoothly across a line of print."
+        let semantic = ReadingChunker.chunk(
+            markdown: text,
+            chunkSize: 3,
+            strategy: .semantic
+        )
+        let fixed = ReadingChunker.chunk(
+            markdown: text,
+            chunkSize: 3,
+            strategy: .fixed
+        )
+
+        XCTAssertFalse(semantic.isEmpty)
+        XCTAssertTrue(semantic.allSatisfy { $0.wordCount >= 1 && $0.wordCount <= 3 })
+
+        // Semantic chunking should never strand a dangling determiner or preposition at the end of a chunk
+        let danglingTokens: Set<String> = ["a", "an", "the", "of", "in", "on", "to", "for", "across", "their"]
+        for chunk in semantic {
+            let lastWord = chunk.text.split(separator: " ").last?.lowercased() ?? ""
+            XCTAssertFalse(danglingTokens.contains(lastWord), "Unexpected dangling token in chunk: '\(chunk.text)'")
+        }
+
+        // Semantic should differ from rigid fixed 3-word splits on this sentence
+        XCTAssertNotEqual(semantic.map(\.text), fixed.map(\.text))
+        XCTAssertTrue(semantic.contains(where: { $0.text == "across a line" || $0.text == "of print." }))
+    }
+
     func testChunkerCollapsesCodeBlocksAndPreservesAnchorBlockIDs() {
         let markdown = """
         ## Core Idea
