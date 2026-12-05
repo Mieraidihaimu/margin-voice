@@ -7,6 +7,7 @@ import UIKit
 enum IOSTab: Hashable {
     case frameworks
     case writing
+    case reading
     case history
 }
 
@@ -17,6 +18,14 @@ final class IOSAppState: NSObject, ObservableObject, AVAudioPlayerDelegate {
     private let audioRecorder = AudioRecorder()
     private let transcriber = WhisperTranscriber()
     lazy var writingState: WritingPracticeState = WritingPracticeState(
+        databaseManager: databaseManager,
+        audioRecorder: audioRecorder,
+        transcriber: transcriber,
+        modelNameProvider: { [weak self] in
+            self?.selectedModelName ?? "openai_whisper-tiny.en"
+        }
+    )
+    lazy var readingState: ReadingPracticeState = ReadingPracticeState(
         databaseManager: databaseManager,
         audioRecorder: audioRecorder,
         transcriber: transcriber,
@@ -226,12 +235,12 @@ final class IOSAppState: NSObject, ObservableObject, AVAudioPlayerDelegate {
             expandedPromptStepIds = []
             activeDetail = detail
             let requestedTab = tab ?? selectedTab
-            let targetTab: IOSTab = requestedTab == .writing ? .frameworks : requestedTab
+            let targetTab: IOSTab = (requestedTab == .writing || requestedTab == .reading) ? .frameworks : requestedTab
             selectedTab = targetTab
             switch targetTab {
             case .frameworks:
                 frameworksNavPath = [id]
-            case .history, .writing:
+            case .history, .writing, .reading:
                 historyNavPath = [id]
             }
         } catch {

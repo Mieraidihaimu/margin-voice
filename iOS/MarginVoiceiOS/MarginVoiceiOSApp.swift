@@ -46,6 +46,19 @@ struct IOSRootView: View {
             .badge(appState.writingState.overview.dueCount)
             .tag(IOSTab.writing)
 
+            NavigationStack {
+                IOSReadingPracticeView(
+                    readingState: appState.readingState,
+                    whisperState: appState.whisperState
+                )
+                .navigationTitle("Reading")
+                .toolbar { settingsToolbarItem }
+            }
+            .tabItem {
+                Label("Reading", systemImage: "gauge.with.dots.needle.67percent")
+            }
+            .tag(IOSTab.reading)
+
             NavigationStack(path: $appState.historyNavPath) {
                 IOSHistoryTimelineView(appState: appState)
                     .navigationTitle("Timeline")
@@ -80,6 +93,17 @@ struct IOSRootView: View {
         ) {
             IOSWritingBiteFlowView(
                 practiceState: appState.writingState,
+                whisperState: appState.whisperState
+            )
+        }
+        .fullScreenCover(
+            isPresented: Binding(
+                get: { appState.readingState.activeSession != nil },
+                set: { if !$0 { appState.readingState.closeActiveDrill() } }
+            )
+        ) {
+            IOSReadingDrillFlowView(
+                readingState: appState.readingState,
                 whisperState: appState.whisperState
             )
         }

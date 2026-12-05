@@ -183,6 +183,43 @@ public final class DatabaseManager: Sendable {
             }
         }
 
+        migrator.registerMigration("v4_reading_training") { db in
+            try db.create(table: "reading_passage") { t in
+                t.primaryKey("id", .text).notNull()
+                t.column("title", .text).notNull()
+                t.column("source", .text).notNull()
+                t.column("difficulty", .integer).notNull().defaults(to: 3)
+                t.column("word_count", .integer).notNull()
+                t.column("body_markdown", .text).notNull()
+                t.column("expected_concepts_json", .text).notNull()
+                t.column("created_at", .datetime).notNull()
+            }
+
+            try db.create(table: "reading_attempt") { t in
+                t.primaryKey("id", .text).notNull()
+                t.column("passage_id", .text).notNull().indexed()
+                t.column("mode", .text).notNull().indexed()
+                t.column("target_wpm", .integer).notNull()
+                t.column("raw_wpm", .double).notNull()
+                t.column("comprehension_score", .double).notNull()
+                t.column("effective_wpm", .double).notNull()
+                t.column("chunk_size", .integer).notNull()
+                t.column("reading_duration_sec", .double).notNull()
+                t.column("oral_transcript", .text)
+                t.column("matched_concepts_json", .text)
+                t.column("created_at", .datetime).notNull().indexed()
+            }
+
+            try db.create(table: "reading_profile") { t in
+                t.primaryKey("mode", .text).notNull()
+                t.column("current_target_wpm", .integer).notNull()
+                t.column("baseline_wpm", .double)
+                t.column("consecutive_pass_streak", .integer).notNull().defaults(to: 0)
+                t.column("preferred_chunk_size", .integer).notNull().defaults(to: 3)
+                t.column("updated_at", .datetime).notNull()
+            }
+        }
+
         return migrator
     }
 }

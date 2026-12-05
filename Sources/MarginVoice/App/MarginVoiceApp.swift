@@ -35,6 +35,11 @@ struct MarginVoiceApp: App {
                 }
                 .keyboardShortcut("w", modifiers: [.command, .shift])
 
+                Button("Reading Speed") {
+                    appState.destination = .reading
+                }
+                .keyboardShortcut("g", modifiers: [.command, .shift])
+
                 Button("Longitudinal Timeline") {
                     appState.destination = .history
                 }
@@ -85,6 +90,11 @@ struct MainContentView: View {
             case .writing:
                 WritingPracticeView(
                     practiceState: appState.writingState,
+                    whisperState: appState.whisperState
+                )
+            case .reading:
+                ReadingPracticeView(
+                    readingState: appState.readingState,
                     whisperState: appState.whisperState
                 )
             case .history:
@@ -164,6 +174,8 @@ struct MainContentView: View {
                     }
                 }
                 .tag(MacNavigationDestination.writing)
+                Label("Reading Speed", systemImage: "gauge.with.dots.needle.67percent")
+                    .tag(MacNavigationDestination.reading)
                 Label("History & Shifts", systemImage: "chart.xyaxis.line")
                     .tag(MacNavigationDestination.history)
             }

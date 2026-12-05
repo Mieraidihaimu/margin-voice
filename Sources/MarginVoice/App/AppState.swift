@@ -8,6 +8,7 @@ import UniformTypeIdentifiers
 public enum MacNavigationDestination: Hashable {
     case frameworks
     case writing
+    case reading
     case history
     case session(String)
 }
@@ -21,6 +22,14 @@ public final class AppState: NSObject, ObservableObject, AVAudioPlayerDelegate {
     private let hotkeyMonitor = HotkeyMonitor()
     private let transcriber = WhisperTranscriber()
     public lazy var writingState: WritingPracticeState = WritingPracticeState(
+        databaseManager: databaseManager,
+        audioRecorder: audioRecorder,
+        transcriber: transcriber,
+        modelNameProvider: { [weak self] in
+            self?.selectedModelName ?? WhisperTranscriber.defaultModelName
+        }
+    )
+    public lazy var readingState: ReadingPracticeState = ReadingPracticeState(
         databaseManager: databaseManager,
         audioRecorder: audioRecorder,
         transcriber: transcriber,
