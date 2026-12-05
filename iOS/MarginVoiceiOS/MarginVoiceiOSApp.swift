@@ -1,3 +1,4 @@
+import MarginVoiceCore
 import SwiftUI
 
 @main
@@ -6,13 +7,19 @@ struct MarginVoiceiOSApp: App {
 
     var body: some Scene {
         WindowGroup {
-            IOSRootView(appState: appState)
+            IOSRootView(
+                appState: appState,
+                writingState: appState.writingState,
+                readingState: appState.readingState
+            )
         }
     }
 }
 
 struct IOSRootView: View {
     @ObservedObject var appState: IOSAppState
+    @ObservedObject var writingState: WritingPracticeState
+    @ObservedObject var readingState: ReadingPracticeState
 
     var body: some View {
         TabView(selection: $appState.selectedTab) {
@@ -34,7 +41,7 @@ struct IOSRootView: View {
 
             NavigationStack {
                 IOSWritingPracticeView(
-                    practiceState: appState.writingState,
+                    practiceState: writingState,
                     whisperState: appState.whisperState
                 )
                 .navigationTitle("Practice")
@@ -43,12 +50,12 @@ struct IOSRootView: View {
             .tabItem {
                 Label("Practice", systemImage: "text.quote")
             }
-            .badge(appState.writingState.overview.dueCount)
+            .badge(writingState.overview.dueCount)
             .tag(IOSTab.writing)
 
             NavigationStack {
                 IOSReadingPracticeView(
-                    readingState: appState.readingState,
+                    readingState: readingState,
                     whisperState: appState.whisperState
                 )
                 .navigationTitle("Reading")
@@ -87,23 +94,23 @@ struct IOSRootView: View {
         }
         .fullScreenCover(
             isPresented: Binding(
-                get: { appState.writingState.activeBite != nil },
-                set: { if !$0 { appState.writingState.closeActiveBite() } }
+                get: { writingState.activeBite != nil },
+                set: { if !$0 { writingState.closeActiveBite() } }
             )
         ) {
             IOSWritingBiteFlowView(
-                practiceState: appState.writingState,
+                practiceState: writingState,
                 whisperState: appState.whisperState
             )
         }
         .fullScreenCover(
             isPresented: Binding(
-                get: { appState.readingState.activeSession != nil },
-                set: { if !$0 { appState.readingState.closeActiveDrill() } }
+                get: { readingState.activeSession != nil },
+                set: { if !$0 { readingState.closeActiveDrill() } }
             )
         ) {
             IOSReadingDrillFlowView(
-                readingState: appState.readingState,
+                readingState: readingState,
                 whisperState: appState.whisperState
             )
         }

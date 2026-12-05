@@ -162,7 +162,7 @@ public final class ReadingPracticeState: ObservableObject {
     public func syncSettingsFromProfile(for mode: ReadingMode) {
         if let profile = overview.profilesByMode[mode] {
             targetWPM = profile.currentTargetWPM
-            chunkSize = profile.preferredChunkSize
+            chunkSize = mode.locksSingleWord ? 1 : profile.preferredChunkSize
         } else {
             targetWPM = mode.defaultTargetWPM
             chunkSize = mode.defaultChunkSize
@@ -236,7 +236,7 @@ public final class ReadingPracticeState: ObservableObject {
             title: chapter.title,
             sourceKind: .markdown
         )
-        let effectiveChunkSize = selectedMode == .phraseRSVP ? min(4, max(1, chunkSize)) : max(1, min(4, chunkSize))
+        let effectiveChunkSize = selectedMode.locksSingleWord ? 1 : max(1, min(4, chunkSize))
         let chunks = ReadingChunker.chunk(
             document: parsed,
             chunkSize: effectiveChunkSize,

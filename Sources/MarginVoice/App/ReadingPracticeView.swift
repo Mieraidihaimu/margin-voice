@@ -89,7 +89,7 @@ struct ReadingPracticeView: View {
             VStack(alignment: .leading, spacing: 6) {
                 Text("Reading Speed & Comprehension")
                     .font(.largeTitle.bold())
-                Text("Train visual chunking and rapid recall: Paced Read → Immediate Lock → Comprehension & Oral Summary.")
+                Text("Train visual fixation and rapid recall: Paced Read → Immediate Lock → Comprehension & Oral Summary.")
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
             }
@@ -157,7 +157,7 @@ struct ReadingPracticeView: View {
                 }
             }
 
-            HStack(spacing: 10) {
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 185), spacing: 10)], spacing: 10) {
                 ForEach(ReadingMode.allCases) { mode in
                     let isSelected = readingState.selectedMode == mode
                     Button {
@@ -166,7 +166,7 @@ struct ReadingPracticeView: View {
                         VStack(alignment: .leading, spacing: 5) {
                             HStack(spacing: 6) {
                                 Image(systemName: mode.systemImage)
-                                    .foregroundStyle(isSelected ? Color.accentColor : .secondary)
+                                    .foregroundStyle(isSelected ? Color.teal : .secondary)
                                 Text(mode.displayName)
                                     .font(.subheadline.weight(.semibold))
                             }
@@ -177,14 +177,14 @@ struct ReadingPracticeView: View {
                                 .multilineTextAlignment(.leading)
                         }
                         .padding(12)
-                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .frame(maxWidth: .infinity, minHeight: 74, alignment: .topLeading)
                         .background(
-                            isSelected ? Color.accentColor.opacity(0.12) : Color(nsColor: .controlBackgroundColor),
+                            isSelected ? Color.teal.opacity(0.12) : Color(nsColor: .controlBackgroundColor),
                             in: RoundedRectangle(cornerRadius: 10)
                         )
                         .overlay(
                             RoundedRectangle(cornerRadius: 10)
-                                .strokeBorder(isSelected ? Color.accentColor : Color.secondary.opacity(0.18), lineWidth: isSelected ? 1.5 : 1)
+                                .strokeBorder(isSelected ? Color.teal : Color.secondary.opacity(0.18), lineWidth: isSelected ? 1.5 : 1)
                         )
                     }
                     .buttonStyle(.plain)
@@ -215,13 +215,22 @@ struct ReadingPracticeView: View {
                 HStack(spacing: 10) {
                     Text("Chunk Size")
                         .font(.subheadline.weight(.medium))
-                    Picker("Chunk Size", selection: $readingState.chunkSize) {
-                        ForEach(1...4, id: \.self) { count in
-                            Text("\(count) \(count == 1 ? "word" : "words")").tag(count)
+                    if readingState.selectedMode.locksSingleWord {
+                        Text("1 word (ORP locked)")
+                            .font(.caption.weight(.semibold))
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 5)
+                            .background(Color.teal.opacity(0.14), in: Capsule())
+                            .foregroundStyle(.teal)
+                    } else {
+                        Picker("Chunk Size", selection: $readingState.chunkSize) {
+                            ForEach(1...4, id: \.self) { count in
+                                Text("\(count) \(count == 1 ? "word" : "words")").tag(count)
+                            }
                         }
+                        .labelsHidden()
+                        .frame(width: 110)
                     }
-                    .labelsHidden()
-                    .frame(width: 110)
                 }
 
                 Toggle("Punctuation pauses", isOn: $readingState.punctuationPausesEnabled)
@@ -248,7 +257,7 @@ struct ReadingPracticeView: View {
                     metricTile(
                         title: "Best Effective WPM",
                         value: ov.bestEffectiveWPM > 0 ? "\(Int(ov.bestEffectiveWPM.rounded()))" : "—",
-                        subtitle: "Raw WPM × Comprehension",
+                        subtitle: "Raw WPM × Recall",
                         tint: .teal
                     )
                     metricTile(
@@ -363,29 +372,41 @@ struct ReadingPracticeView: View {
                 readingState.difficultyFilter = nil
             }
             .buttonStyle(.bordered)
-            .tint(readingState.difficultyFilter == nil ? .accentColor : .secondary)
+            .tint(readingState.difficultyFilter == nil ? .teal : .secondary)
 
             ForEach(1...5, id: \.self) { level in
                 Button("L\(level)") {
                     readingState.difficultyFilter = level
                 }
                 .buttonStyle(.bordered)
-                .tint(readingState.difficultyFilter == level ? .accentColor : .secondary)
+                .tint(readingState.difficultyFilter == level ? .teal : .secondary)
             }
         }
     }
 
+    @ViewBuilder
     private var passagesSection: some View {
         let passages = readingState.filteredPassages
-        return LazyVGrid(columns: [GridItem(.adaptive(minimum: 310), spacing: 14)], spacing: 14) {
-            ForEach(passages) { passage in
-                passageCard(passage)
+        if passages.isEmpty {
+            ContentUnavailableView(
+                "No Matching Passages",
+                systemImage: "magnifyingglass",
+                description: Text("Try clearing your search or selecting All difficulty levels.")
+            )
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 32)
+        } else {
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 310), spacing: 14)], spacing: 14) {
+                ForEach(passages) { passage in
+                    passageCard(passage)
+                }
             }
         }
     }
 
     private func passageCard(_ passage: ReadingPassage) -> some View {
         let chapters = readingState.chapters(for: passage)
+        let estMins = max(1, Int((Double(passage.wordCount) / Double(max(120, readingState.targetWPM))).rounded(.up)))
         return VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .top) {
                 VStack(alignment: .leading, spacing: 3) {
@@ -397,18 +418,13 @@ struct ReadingPracticeView: View {
                         .lineLimit(2)
                 }
                 Spacer()
-                Text("L\(passage.difficulty)")
-                    .font(.caption2.bold().monospacedDigit())
-                    .padding(.horizontal, 7)
-                    .padding(.vertical, 3)
-                    .background(difficultyColor(passage.difficulty).opacity(0.16), in: Capsule())
-                    .foregroundStyle(difficultyColor(passage.difficulty))
+                difficultyDots(level: passage.difficulty)
             }
 
             HStack(spacing: 10) {
-                Label("\(passage.wordCount) words", systemImage: "text.word.spacing")
+                Label("\(passage.wordCount)w · ~\(estMins)m", systemImage: "text.word.spacing")
                 if !passage.questions.isEmpty {
-                    Label("\(passage.questions.count) MCQs", systemImage: "checklist")
+                    Label("\(passage.questions.count) Qs", systemImage: "checklist")
                 } else {
                     Label("Oral Recall", systemImage: "mic")
                 }
@@ -451,6 +467,7 @@ struct ReadingPracticeView: View {
                         Label("Start Drill", systemImage: "play.fill")
                     }
                     .buttonStyle(.borderedProminent)
+                    .tint(.teal)
                 }
             }
         }
@@ -461,6 +478,21 @@ struct ReadingPracticeView: View {
             RoundedRectangle(cornerRadius: 12)
                 .strokeBorder(Color.secondary.opacity(0.16), lineWidth: 1)
         )
+    }
+
+    private func difficultyDots(level: Int) -> some View {
+        let tint = difficultyColor(level)
+        return HStack(spacing: 3) {
+            ForEach(1...5, id: \.self) { idx in
+                Circle()
+                    .fill(idx <= level ? tint : Color.secondary.opacity(0.22))
+                    .frame(width: 6, height: 6)
+            }
+        }
+        .padding(.horizontal, 8)
+        .padding(.vertical, 5)
+        .background(tint.opacity(0.12), in: Capsule())
+        .help("Difficulty Level \(level) of 5")
     }
 
     private var recentAttemptsSection: some View {
@@ -516,7 +548,6 @@ struct ReadingPracticeView: View {
 
     private func activeReaderCanvas(_ session: ReadingActiveSession) -> some View {
         VStack(spacing: 0) {
-            // Thin quiet progress bar (no ticking WPM/second counters during reading)
             ProgressView(value: session.mode == .baselineFreeRead ? 0 : pacerEngine.progressFraction)
                 .progressViewStyle(.linear)
                 .tint(.teal)
@@ -542,14 +573,15 @@ struct ReadingPracticeView: View {
                     .font(.caption.weight(.semibold))
                     .padding(.horizontal, 10)
                     .padding(.vertical, 4)
-                    .background(Color.secondary.opacity(0.12), in: Capsule())
+                    .background(Color.teal.opacity(0.12), in: Capsule())
+                    .foregroundStyle(.teal)
             }
             .padding(.horizontal, 24)
             .padding(.vertical, 12)
 
             Divider()
 
-            if session.mode == .phraseRSVP {
+            if session.mode.usesRSVPStage {
                 rsvpCanvas(session)
             } else {
                 guidedParagraphCanvas(session)
@@ -557,7 +589,6 @@ struct ReadingPracticeView: View {
 
             Divider()
 
-            // Quiet control bar
             HStack(spacing: 16) {
                 if session.mode != .baselineFreeRead {
                     Button {
@@ -641,35 +672,63 @@ struct ReadingPracticeView: View {
         let chunk = pacerEngine.currentChunk
         let text = chunk?.text ?? ""
         let orpIdx = chunk?.orpIndex ?? 0
+        let isSingleWord = session.mode == .singleWordORP
 
-        return VStack(spacing: 24) {
+        return VStack(spacing: 22) {
             Spacer()
 
-            VStack(spacing: 12) {
-                Rectangle()
-                    .fill(Color.teal.opacity(0.65))
-                    .frame(width: 2, height: 14)
+            VStack(spacing: 0) {
+                ZStack {
+                    Rectangle()
+                        .fill(Color.secondary.opacity(0.22))
+                        .frame(height: 1)
+                    Rectangle()
+                        .fill(Color.orange)
+                        .frame(width: 3, height: 14)
+                }
+                .frame(width: 600)
 
-                rsvpFormattedText(text, orpIndex: orpIdx)
-                    .font(.system(size: 38, weight: .medium, design: .rounded))
-                    .frame(width: 560, height: 84)
-                    .background(Color(nsColor: .windowBackgroundColor), in: RoundedRectangle(cornerRadius: 16))
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 16)
-                            .strokeBorder(Color.secondary.opacity(0.22), lineWidth: 1)
-                    )
+                Group {
+                    if isSingleWord {
+                        fixedReticleSingleWord(text, orpIndex: orpIdx)
+                            .font(.system(size: 46, weight: .semibold, design: .rounded))
+                    } else {
+                        rsvpFormattedText(text, orpIndex: orpIdx)
+                            .font(.system(size: 36, weight: .medium, design: .rounded))
+                            .minimumScaleFactor(0.75)
+                            .lineLimit(1)
+                    }
+                }
+                .padding(.horizontal, 28)
+                .frame(width: 600, height: 112)
+                .background(Color(nsColor: .windowBackgroundColor))
 
-                Rectangle()
-                    .fill(Color.teal.opacity(0.65))
-                    .frame(width: 2, height: 14)
+                ZStack {
+                    Rectangle()
+                        .fill(Color.secondary.opacity(0.22))
+                        .frame(height: 1)
+                    Rectangle()
+                        .fill(Color.orange)
+                        .frame(width: 3, height: 14)
+                }
+                .frame(width: 600)
             }
+            .clipShape(RoundedRectangle(cornerRadius: 18))
+            .overlay(
+                RoundedRectangle(cornerRadius: 18)
+                    .strokeBorder(Color.secondary.opacity(0.22), lineWidth: 1)
+            )
+            .shadow(color: .black.opacity(0.06), radius: 14, y: 4)
 
             if pacerEngine.isPaused {
-                Text("Paused — press Space to resume")
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
+                Label("Paused — press Space to resume", systemImage: "pause.circle.fill")
+                    .font(.subheadline.weight(.medium))
+                    .foregroundStyle(.orange)
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 6)
+                    .background(Color.orange.opacity(0.12), in: Capsule())
             } else {
-                Text("Fixate on the teal letter without subvocalizing")
+                Text(isSingleWord ? "Lock your gaze on the orange focal letter" : "Absorb the phrase around the focal letter without inner speech")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
@@ -677,6 +736,28 @@ struct ReadingPracticeView: View {
             Spacer()
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    private func fixedReticleSingleWord(_ text: String, orpIndex: Int) -> some View {
+        let chars = Array(text)
+        let safeIdx = chars.isEmpty ? 0 : min(max(0, orpIndex), chars.count - 1)
+        let prefix = chars.isEmpty ? "" : String(chars[..<safeIdx])
+        let focal = chars.isEmpty ? "" : String(chars[safeIdx])
+        let suffix = safeIdx + 1 < chars.count ? String(chars[(safeIdx + 1)...]) : ""
+
+        return HStack(spacing: 0) {
+            Text(prefix)
+                .foregroundStyle(.primary)
+                .frame(maxWidth: .infinity, alignment: .trailing)
+                .lineLimit(1)
+            Text(focal)
+                .foregroundStyle(.orange)
+                .bold()
+            Text(suffix)
+                .foregroundStyle(.primary)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .lineLimit(1)
+        }
     }
 
     private func rsvpFormattedText(_ text: String, orpIndex: Int) -> Text {
@@ -688,7 +769,7 @@ struct ReadingPracticeView: View {
         let suffix = safeIdx + 1 < chars.count ? String(chars[(safeIdx + 1)...]) : ""
 
         return Text(prefix).foregroundColor(.primary)
-            + Text(focal).foregroundColor(.teal).bold()
+            + Text(focal).foregroundColor(.orange).bold()
             + Text(suffix).foregroundColor(.primary)
     }
 
@@ -758,9 +839,9 @@ struct ReadingPracticeView: View {
                     segment.backgroundColor = Color.teal.opacity(0.24)
                     segment.foregroundColor = .primary
                 } else if chunk.id < activeID {
-                    segment.foregroundColor = Color.primary.opacity(0.45)
+                    segment.foregroundColor = Color.primary.opacity(0.42)
                 } else if mode == .skimSprint && !chunk.isSkimAnchor {
-                    segment.foregroundColor = Color.primary.opacity(0.35)
+                    segment.foregroundColor = Color.primary.opacity(0.32)
                 } else {
                     segment.foregroundColor = .primary
                 }
@@ -832,7 +913,8 @@ struct ReadingPracticeView: View {
     }
 
     private func mcqCard(index: Int, question: ComprehensionQuestion, selected: Int?) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
+        let letters = ["A", "B", "C", "D", "E"]
+        return VStack(alignment: .leading, spacing: 10) {
             HStack {
                 Text("Q\(index) · \(question.kind.label)")
                     .font(.caption.weight(.bold))
@@ -844,12 +926,19 @@ struct ReadingPracticeView: View {
 
             ForEach(Array(question.options.enumerated()), id: \.offset) { optIdx, option in
                 let isSelected = selected == optIdx
+                let badge = letters.indices.contains(optIdx) ? letters[optIdx] : "\(optIdx + 1)"
                 Button {
                     readingState.selectMCQOption(questionId: question.id, optionIndex: optIdx)
                 } label: {
                     HStack(spacing: 10) {
-                        Image(systemName: isSelected ? "largecircle.fill.circle" : "circle")
-                            .foregroundStyle(isSelected ? .teal : .secondary)
+                        Text(badge)
+                            .font(.caption.bold())
+                            .frame(width: 24, height: 24)
+                            .background(
+                                isSelected ? Color.teal : Color.secondary.opacity(0.16),
+                                in: Circle()
+                            )
+                            .foregroundStyle(isSelected ? .white : .primary)
                         Text(option)
                             .multilineTextAlignment(.leading)
                         Spacer()
@@ -943,7 +1032,6 @@ struct ReadingPracticeView: View {
                     .strokeBorder(Color.secondary.opacity(0.16), lineWidth: 1)
             )
 
-            // 3-Point Self-Audit Rubric
             VStack(alignment: .leading, spacing: 12) {
                 Text("3-Point Self-Audit Rubric (40% weight)")
                     .font(.headline)
@@ -1007,9 +1095,9 @@ struct ReadingPracticeView: View {
                         readingState.closeActiveDrill()
                     }
                     .buttonStyle(.borderedProminent)
+                    .tint(.teal)
                 }
 
-                // Hero Card (Effective WPM first)
                 HStack(spacing: 18) {
                     VStack(alignment: .leading, spacing: 4) {
                         Text("EFFECTIVE WPM")
@@ -1050,7 +1138,6 @@ struct ReadingPracticeView: View {
                         .strokeBorder(Color.teal.opacity(0.35), lineWidth: 1.5)
                 )
 
-                // Question review
                 if !session.passage.questions.isEmpty {
                     VStack(alignment: .leading, spacing: 10) {
                         Text("Question Breakdown")
@@ -1076,7 +1163,6 @@ struct ReadingPracticeView: View {
                     }
                 }
 
-                // Concept review with AnchorResolver jump
                 if let oral = session.oralEvaluation,
                    (!oral.matchedConcepts.isEmpty || !oral.missedConcepts.isEmpty) {
                     VStack(alignment: .leading, spacing: 10) {

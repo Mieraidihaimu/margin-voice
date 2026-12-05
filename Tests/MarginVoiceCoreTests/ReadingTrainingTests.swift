@@ -39,6 +39,21 @@ final class ReadingTrainingTests: XCTestCase {
         XCTAssertGreaterThan(sentenceIndices.last ?? 0, 0)
     }
 
+    func testSingleWordORPSelectionSkipsLeadingQuotesAndCapsOneWordPerChunk() {
+        let chunks = ReadingChunker.chunk(
+            markdown: "\"Focus\" accelerates comprehension, reliably.",
+            chunkSize: 1
+        )
+        XCTAssertEqual(chunks.count, 4)
+        XCTAssertTrue(chunks.allSatisfy { $0.wordCount == 1 })
+
+        let quoted = chunks[0]
+        let chars = Array(quoted.text)
+        XCTAssertEqual(chars[quoted.orpIndex], "o")
+        XCTAssertTrue(ReadingMode.singleWordORP.locksSingleWord)
+        XCTAssertTrue(ReadingMode.singleWordORP.usesRSVPStage)
+    }
+
     func testChunkerCollapsesCodeBlocksAndPreservesAnchorBlockIDs() {
         let markdown = """
         ## Core Idea

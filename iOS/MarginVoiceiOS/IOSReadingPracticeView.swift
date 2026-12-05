@@ -44,6 +44,7 @@ struct IOSReadingPracticeView: View {
             .padding(.top, 8)
             .padding(.bottom, 24)
         }
+        .background(Color(.systemGroupedBackground))
         .searchable(
             text: $readingState.searchText,
             placement: .navigationBarDrawer(displayMode: .automatic),
@@ -100,23 +101,41 @@ struct IOSReadingPracticeView: View {
                 isFileImporterPresented = true
             } label: {
                 Label("Import PDF / MD", systemImage: "doc.badge.plus")
+                    .font(.subheadline.weight(.medium))
                     .frame(maxWidth: .infinity)
+                    .padding(.vertical, 4)
             }
             .buttonStyle(.bordered)
+            .tint(.primary)
 
             Button {
                 isPasteSheetPresented = true
             } label: {
                 Label("Paste Article", systemImage: "doc.on.clipboard")
+                    .font(.subheadline.weight(.medium))
                     .frame(maxWidth: .infinity)
+                    .padding(.vertical, 4)
             }
             .buttonStyle(.bordered)
+            .tint(.primary)
         }
 
         difficultyFilterRow
 
-        ForEach(readingState.filteredPassages) { passage in
-            passageRowCard(passage)
+        let passages = readingState.filteredPassages
+        if passages.isEmpty {
+            ContentUnavailableView(
+                "No Matching Passages",
+                systemImage: "magnifyingglass",
+                description: Text("Try clearing your search or selecting All difficulty levels.")
+            )
+            .padding(.vertical, 28)
+        } else {
+            VStack(spacing: 12) {
+                ForEach(passages) { passage in
+                    passageRowCard(passage)
+                }
+            }
         }
     }
 
@@ -129,25 +148,25 @@ struct IOSReadingPracticeView: View {
                 tint: .teal
             )
             statPill(
-                label: "Recall",
+                label: "Avg Recall",
                 value: ov.totalDrills > 0 ? "\(Int((ov.averageComprehension * 100).rounded()))%" : "—",
                 tint: .indigo
             )
             statPill(
-                label: "Target",
+                label: "Target WPM",
                 value: "\(readingState.targetWPM)",
-                tint: .blue
+                tint: .orange
             )
         }
     }
 
     private func statPill(label: String, value: String, tint: Color) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
+        VStack(alignment: .leading, spacing: 3) {
             Text(label)
-                .font(.caption2)
+                .font(.caption2.weight(.medium))
                 .foregroundStyle(.secondary)
             Text(value)
-                .font(.headline.bold().monospacedDigit())
+                .font(.title3.bold().monospacedDigit())
                 .foregroundStyle(tint)
         }
         .padding(.horizontal, 12)
@@ -165,15 +184,18 @@ struct IOSReadingPracticeView: View {
                         Button {
                             readingState.selectedMode = mode
                         } label: {
-                            Label(mode.shortLabel, systemImage: mode.systemImage)
-                                .font(.caption.weight(.semibold))
-                                .padding(.horizontal, 12)
-                                .padding(.vertical, 8)
-                                .background(
-                                    selected ? Color.teal : Color(.tertiarySystemGroupedBackground),
-                                    in: Capsule()
-                                )
-                                .foregroundStyle(selected ? .white : .primary)
+                            HStack(spacing: 5) {
+                                Image(systemName: mode.systemImage)
+                                Text(mode.shortLabel)
+                            }
+                            .font(.caption.weight(.semibold))
+                            .padding(.horizontal, 12)
+                            .padding(.vertical, 8)
+                            .background(
+                                selected ? Color.teal : Color(.tertiarySystemGroupedBackground),
+                                in: Capsule()
+                            )
+                            .foregroundStyle(selected ? .white : .primary)
                         }
                         .buttonStyle(.plain)
                     }
@@ -183,32 +205,64 @@ struct IOSReadingPracticeView: View {
             Text(readingState.selectedMode.subtitle)
                 .font(.caption)
                 .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+
+            Divider()
 
             if readingState.selectedMode.usesAdaptiveSpeed {
-                Stepper(
-                    "Target: \(readingState.targetWPM) WPM",
-                    value: $readingState.targetWPM,
-                    in: ReadingPacerMath.minWPM...ReadingPacerMath.maxWPM,
-                    step: 15
-                )
-                .font(.subheadline.monospacedDigit())
+                HStack {
+                    Text("Speed")
+                        .font(.subheadline.weight(.medium))
+                    Spacer()
+                    HStack(spacing: 8) {
+                        Button {
+                            readingState.targetWPM = ReadingPacerMath.clampedWPM(readingState.targetWPM - 15)
+                        } label: {
+                            Image(systemName: "minus")
+                                .frame(width: 30, height: 28)
+                        }
+                        .buttonStyle(.bordered)
+
+                        Text("\(readingState.targetWPM) WPM")
+                            .font(.subheadline.bold().monospacedDigit())
+                            .frame(minWidth: 74)
+
+                        Button {
+                            readingState.targetWPM = ReadingPacerMath.clampedWPM(readingState.targetWPM + 15)
+                        } label: {
+                            Image(systemName: "plus")
+                                .frame(width: 30, height: 28)
+                        }
+                        .buttonStyle(.bordered)
+                    }
+                }
             }
 
             HStack {
                 Text("Chunk Size")
-                    .font(.subheadline)
+                    .font(.subheadline.weight(.medium))
                 Spacer()
-                Picker("Chunk Size", selection: $readingState.chunkSize) {
-                    ForEach(1...4, id: \.self) { count in
-                        Text("\(count)w").tag(count)
+                if readingState.selectedMode.locksSingleWord {
+                    Text("1 word · ORP locked")
+                        .font(.caption.weight(.semibold))
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 5)
+                        .background(Color.teal.opacity(0.14), in: Capsule())
+                        .foregroundStyle(.teal)
+                } else {
+                    Picker("Chunk Size", selection: $readingState.chunkSize) {
+                        ForEach(1...4, id: \.self) { count in
+                            Text("\(count)w").tag(count)
+                        }
                     }
+                    .pickerStyle(.segmented)
+                    .frame(width: 170)
                 }
-                .pickerStyle(.segmented)
-                .frame(width: 170)
             }
 
             Toggle("Punctuation pauses", isOn: $readingState.punctuationPausesEnabled)
-                .font(.subheadline)
+                .font(.subheadline.weight(.medium))
+                .tint(.teal)
         }
         .padding(14)
         .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 14))
@@ -221,7 +275,7 @@ struct IOSReadingPracticeView: View {
                     readingState.difficultyFilter = nil
                 }
                 ForEach(1...5, id: \.self) { level in
-                    filterChip(title: "Level \(level)", isSelected: readingState.difficultyFilter == level) {
+                    filterChip(title: "L\(level)", isSelected: readingState.difficultyFilter == level) {
                         readingState.difficultyFilter = level
                     }
                 }
@@ -236,7 +290,7 @@ struct IOSReadingPracticeView: View {
                 .padding(.horizontal, 12)
                 .padding(.vertical, 6)
                 .background(
-                    isSelected ? Color.accentColor : Color(.secondarySystemGroupedBackground),
+                    isSelected ? Color.teal : Color(.secondarySystemGroupedBackground),
                     in: Capsule()
                 )
                 .foregroundStyle(isSelected ? .white : .primary)
@@ -246,26 +300,24 @@ struct IOSReadingPracticeView: View {
 
     private func passageRowCard(_ passage: ReadingPassage) -> some View {
         let chapters = readingState.chapters(for: passage)
-        return VStack(alignment: .leading, spacing: 8) {
-            HStack(alignment: .top) {
+        let estMins = max(1, Int((Double(passage.wordCount) / Double(max(120, readingState.targetWPM))).rounded(.up)))
+
+        return VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .top, spacing: 8) {
                 VStack(alignment: .leading, spacing: 3) {
                     Text(passage.category.uppercased())
                         .font(.caption2.weight(.bold))
                         .foregroundStyle(.secondary)
                     Text(passage.title)
                         .font(.headline)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
                 Spacer()
-                Text("L\(passage.difficulty)")
-                    .font(.caption2.bold())
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 3)
-                    .background(Color.teal.opacity(0.15), in: Capsule())
-                    .foregroundStyle(.teal)
+                difficultyDots(level: passage.difficulty)
             }
 
             HStack(spacing: 12) {
-                Label("\(passage.wordCount)w", systemImage: "text.word.spacing")
+                Label("\(passage.wordCount)w · ~\(estMins)m", systemImage: "text.word.spacing")
                 if !passage.questions.isEmpty {
                     Label("\(passage.questions.count) Qs", systemImage: "checklist")
                 } else {
@@ -277,6 +329,13 @@ struct IOSReadingPracticeView: View {
             }
             .font(.caption)
             .foregroundStyle(.secondary)
+
+            if !passage.expectedConcepts.isEmpty {
+                Text(passage.expectedConcepts.prefix(4).joined(separator: " · "))
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+            }
 
             HStack {
                 if passage.source != .builtIn {
@@ -296,6 +355,7 @@ struct IOSReadingPracticeView: View {
                     }
                 } label: {
                     Label(chapters.count > 1 ? "Choose Part" : "Start Drill", systemImage: "play.fill")
+                        .font(.subheadline.weight(.semibold))
                 }
                 .buttonStyle(.borderedProminent)
                 .tint(.teal)
@@ -303,6 +363,20 @@ struct IOSReadingPracticeView: View {
         }
         .padding(14)
         .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 14))
+    }
+
+    private func difficultyDots(level: Int) -> some View {
+        let tint: Color = level <= 2 ? .teal : (level == 3 ? .blue : .orange)
+        return HStack(spacing: 3) {
+            ForEach(1...5, id: \.self) { idx in
+                Circle()
+                    .fill(idx <= level ? tint : Color.secondary.opacity(0.22))
+                    .frame(width: 5, height: 5)
+            }
+        }
+        .padding(.horizontal, 7)
+        .padding(.vertical, 4)
+        .background(tint.opacity(0.12), in: Capsule())
     }
 
     // MARK: - Progress Tab
@@ -470,6 +544,7 @@ struct IOSReadingPracticeView: View {
 // MARK: - Full-Screen Active Drill Flow (iOS)
 
 struct IOSReadingDrillFlowView: View {
+    @Environment(\.dismiss) private var dismiss
     @ObservedObject var readingState: ReadingPracticeState
     @ObservedObject var pacerEngine: ReadingPacerEngine
     let whisperState: WhisperPipelineState
@@ -480,6 +555,11 @@ struct IOSReadingDrillFlowView: View {
         self.readingState = readingState
         self.pacerEngine = readingState.pacerEngine
         self.whisperState = whisperState
+    }
+
+    private func closeFlow() {
+        readingState.closeActiveDrill()
+        dismiss()
     }
 
     var body: some View {
@@ -494,12 +574,16 @@ struct IOSReadingDrillFlowView: View {
                     case .results:
                         iosResultsView(session)
                     }
+                } else {
+                    Color.clear.onAppear { dismiss() }
                 }
             }
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Close") {
-                        readingState.closeActiveDrill()
+                ToolbarItem(placement: .topBarLeading) {
+                    Button {
+                        closeFlow()
+                    } label: {
+                        Label("Close", systemImage: "xmark")
                     }
                 }
             }
@@ -526,8 +610,8 @@ struct IOSReadingDrillFlowView: View {
                 .tint(.teal)
 
             Group {
-                if session.mode == .phraseRSVP {
-                    iosRSVPCanvas
+                if session.mode.usesRSVPStage {
+                    iosRSVPCanvas(session)
                 } else {
                     iosGuidedParagraphCanvas(session)
                 }
@@ -548,13 +632,13 @@ struct IOSReadingDrillFlowView: View {
             )
 
             // Compact bottom pill for live WPM adjustment & finish
-            HStack(spacing: 12) {
+            HStack(spacing: 10) {
                 if session.mode != .baselineFreeRead {
                     Button {
                         pacerEngine.rewindOneSentence()
                     } label: {
                         Image(systemName: "backward.frame.fill")
-                            .frame(width: 36, height: 36)
+                            .frame(width: 34, height: 34)
                     }
                     .buttonStyle(.bordered)
 
@@ -575,7 +659,7 @@ struct IOSReadingDrillFlowView: View {
                         pacerEngine.togglePause()
                     } label: {
                         Image(systemName: pacerEngine.isPaused ? "play.fill" : "pause.fill")
-                            .frame(width: 36, height: 36)
+                            .frame(width: 34, height: 34)
                     }
                     .buttonStyle(.bordered)
                 }
@@ -595,37 +679,99 @@ struct IOSReadingDrillFlowView: View {
             .padding(.vertical, 12)
             .background(.ultraThinMaterial)
         }
-        .navigationTitle(session.mode.shortLabel)
+        .background(Color(.systemGroupedBackground))
+        .navigationTitle(session.mode.displayName)
         .navigationBarTitleDisplayMode(.inline)
     }
 
-    private var iosRSVPCanvas: some View {
+    private func iosRSVPCanvas(_ session: ReadingActiveSession) -> some View {
         let chunk = pacerEngine.currentChunk
         let text = chunk?.text ?? ""
         let orpIdx = chunk?.orpIndex ?? 0
+        let isSingleWord = session.mode == .singleWordORP
 
-        return VStack(spacing: 18) {
+        return VStack(spacing: 20) {
             Spacer()
-            Rectangle()
-                .fill(Color.teal.opacity(0.65))
-                .frame(width: 2, height: 12)
 
-            iosRSVPFormattedText(text, orpIndex: orpIdx)
-                .font(.system(size: 30, weight: .semibold, design: .rounded))
-                .multilineTextAlignment(.center)
+            VStack(spacing: 0) {
+                ZStack {
+                    Rectangle()
+                        .fill(Color.secondary.opacity(0.22))
+                        .frame(height: 1)
+                    Rectangle()
+                        .fill(Color.orange)
+                        .frame(width: 3, height: 12)
+                }
+
+                Group {
+                    if isSingleWord {
+                        iosFixedReticleSingleWord(text, orpIndex: orpIdx)
+                            .font(.system(size: 36, weight: .semibold, design: .rounded))
+                    } else {
+                        iosRSVPFormattedText(text, orpIndex: orpIdx)
+                            .font(.system(size: 28, weight: .semibold, design: .rounded))
+                            .minimumScaleFactor(0.72)
+                            .lineLimit(1)
+                    }
+                }
                 .padding(.horizontal, 18)
-                .frame(maxWidth: .infinity, minHeight: 86)
-                .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16))
-                .padding(.horizontal, 20)
+                .frame(maxWidth: .infinity, minHeight: 96)
+                .background(Color(.secondarySystemGroupedBackground))
 
-            Rectangle()
-                .fill(Color.teal.opacity(0.65))
-                .frame(width: 2, height: 12)
+                ZStack {
+                    Rectangle()
+                        .fill(Color.secondary.opacity(0.22))
+                        .frame(height: 1)
+                    Rectangle()
+                        .fill(Color.orange)
+                        .frame(width: 3, height: 12)
+                }
+            }
+            .clipShape(RoundedRectangle(cornerRadius: 18))
+            .overlay(
+                RoundedRectangle(cornerRadius: 18)
+                    .strokeBorder(Color.secondary.opacity(0.2), lineWidth: 1)
+            )
+            .padding(.horizontal, 18)
 
-            Text(pacerEngine.isPaused ? "Paused · Tap to resume" : "Tap to pause · Swipe left to rewind sentence")
-                .font(.caption)
-                .foregroundStyle(.secondary)
+            if pacerEngine.isPaused {
+                Label("Paused · Tap anywhere to resume", systemImage: "pause.circle.fill")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.orange)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 6)
+                    .background(Color.orange.opacity(0.14), in: Capsule())
+            } else {
+                Text(isSingleWord ? "Lock gaze on the orange letter · Tap to pause · Swipe left to rewind" : "Tap to pause · Swipe left to rewind sentence")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
+                    .padding(.horizontal, 24)
+            }
+
             Spacer()
+        }
+    }
+
+    private func iosFixedReticleSingleWord(_ text: String, orpIndex: Int) -> some View {
+        let chars = Array(text)
+        let safeIdx = chars.isEmpty ? 0 : min(max(0, orpIndex), chars.count - 1)
+        let prefix = chars.isEmpty ? "" : String(chars[..<safeIdx])
+        let focal = chars.isEmpty ? "" : String(chars[safeIdx])
+        let suffix = safeIdx + 1 < chars.count ? String(chars[(safeIdx + 1)...]) : ""
+
+        return HStack(spacing: 0) {
+            Text(prefix)
+                .foregroundStyle(.primary)
+                .frame(maxWidth: .infinity, alignment: .trailing)
+                .lineLimit(1)
+            Text(focal)
+                .foregroundStyle(.orange)
+                .bold()
+            Text(suffix)
+                .foregroundStyle(.primary)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .lineLimit(1)
         }
     }
 
@@ -637,7 +783,7 @@ struct IOSReadingDrillFlowView: View {
         let focal = String(chars[safeIdx])
         let suffix = safeIdx + 1 < chars.count ? String(chars[(safeIdx + 1)...]) : ""
         return Text(prefix).foregroundColor(.primary)
-            + Text(focal).foregroundColor(.teal).bold()
+            + Text(focal).foregroundColor(.orange).bold()
             + Text(suffix).foregroundColor(.primary)
     }
 
@@ -647,7 +793,7 @@ struct IOSReadingDrillFlowView: View {
 
         return ScrollViewReader { proxy in
             ScrollView {
-                VStack(alignment: .leading, spacing: 16) {
+                VStack(alignment: .leading, spacing: 18) {
                     ForEach(session.blocks) { block in
                         let blockChunks = chunksByBlock[block.stableKey] ?? []
                         Group {
@@ -657,12 +803,12 @@ struct IOSReadingDrillFlowView: View {
                                 Text(buildIOSAttributedBlock(blockChunks: blockChunks, activeChunkID: activeChunk?.id, mode: session.mode))
                             }
                         }
-                        .font(block.kind == .heading ? .title3.bold() : .body)
-                        .lineSpacing(6)
+                        .font(block.kind == .heading ? .title3.bold() : .system(size: 18))
+                        .lineSpacing(7)
                         .id(block.stableKey)
                     }
                 }
-                .padding(20)
+                .padding(22)
             }
             .onChange(of: activeChunk?.blockID) { _, newBlockID in
                 if let newBlockID {
@@ -689,7 +835,7 @@ struct IOSReadingDrillFlowView: View {
                 } else if chunk.id < activeID {
                     segment.foregroundColor = Color.primary.opacity(0.42)
                 } else if mode == .skimSprint && !chunk.isSkimAnchor {
-                    segment.foregroundColor = Color.primary.opacity(0.35)
+                    segment.foregroundColor = Color.primary.opacity(0.32)
                 } else {
                     segment.foregroundColor = .primary
                 }
@@ -700,7 +846,8 @@ struct IOSReadingDrillFlowView: View {
     }
 
     private func iosTestingView(_ session: ReadingActiveSession) -> some View {
-        ScrollView {
+        let letters = ["A", "B", "C", "D", "E"]
+        return ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 Text("Passage locked — verify comprehension now.")
                     .font(.subheadline)
@@ -708,20 +855,27 @@ struct IOSReadingDrillFlowView: View {
 
                 if !session.passage.questions.isEmpty {
                     ForEach(Array(session.passage.questions.enumerated()), id: \.element.id) { idx, q in
-                        VStack(alignment: .leading, spacing: 8) {
-                            Text("Q\(idx + 1) · \(q.kind.label)")
+                        VStack(alignment: .leading, spacing: 10) {
+                            Text("Q\(idx + 1) of \(session.passage.questions.count) · \(q.kind.label)")
                                 .font(.caption.bold())
                                 .foregroundStyle(.teal)
                             Text(q.prompt)
                                 .font(.headline)
                             ForEach(Array(q.options.enumerated()), id: \.offset) { optIdx, option in
                                 let isSelected = session.selectedMCQAnswers[q.id] == optIdx
+                                let badge = letters.indices.contains(optIdx) ? letters[optIdx] : "\(optIdx + 1)"
                                 Button {
                                     readingState.selectMCQOption(questionId: q.id, optionIndex: optIdx)
                                 } label: {
-                                    HStack {
-                                        Image(systemName: isSelected ? "largecircle.fill.circle" : "circle")
-                                            .foregroundStyle(isSelected ? .teal : .secondary)
+                                    HStack(spacing: 10) {
+                                        Text(badge)
+                                            .font(.caption.bold())
+                                            .frame(width: 24, height: 24)
+                                            .background(
+                                                isSelected ? Color.teal : Color.secondary.opacity(0.18),
+                                                in: Circle()
+                                            )
+                                            .foregroundStyle(isSelected ? .white : .primary)
                                         Text(option)
                                             .multilineTextAlignment(.leading)
                                         Spacer()
@@ -729,15 +883,30 @@ struct IOSReadingDrillFlowView: View {
                                     .padding(10)
                                     .background(
                                         isSelected ? Color.teal.opacity(0.14) : Color(.tertiarySystemGroupedBackground),
-                                        in: RoundedRectangle(cornerRadius: 8)
+                                        in: RoundedRectangle(cornerRadius: 10)
                                     )
                                 }
                                 .buttonStyle(.plain)
                             }
                         }
                         .padding(14)
-                        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 12))
+                        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 14))
                     }
+
+                    DisclosureGroup(
+                        isExpanded: Binding(
+                            get: { session.includeOralRecallOnBuiltIn },
+                            set: { _ in readingState.toggleBuiltInOralRecall() }
+                        )
+                    ) {
+                        iosOralRecallSection(session)
+                            .padding(.top, 10)
+                    } label: {
+                        Label("Optional: Add 30s WhisperKit Oral Recall", systemImage: "mic.badge.plus")
+                            .font(.subheadline.weight(.semibold))
+                    }
+                    .padding(14)
+                    .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 14))
                 } else {
                     iosOralRecallSection(session)
                 }
@@ -756,6 +925,7 @@ struct IOSReadingDrillFlowView: View {
             }
             .padding(16)
         }
+        .background(Color(.systemGroupedBackground))
         .navigationTitle("Comprehension")
         .navigationBarTitleDisplayMode(.inline)
     }
@@ -777,7 +947,7 @@ struct IOSReadingDrillFlowView: View {
                     }
                 } label: {
                     Label(
-                        readingState.isRecording ? "Stop (\(Int(readingState.recordingElapsed))s)" : "Hold / Tap to Record Recall",
+                        readingState.isRecording ? "Stop (\(Int(readingState.recordingElapsed))s)" : "Tap to Record Oral Recall",
                         systemImage: readingState.isRecording ? "stop.circle.fill" : "mic.circle.fill"
                     )
                     .frame(maxWidth: .infinity)
@@ -852,12 +1022,12 @@ struct IOSReadingDrillFlowView: View {
                         .font(.caption.bold())
                         .foregroundStyle(.teal)
                     Text("\(eWPM)")
-                        .font(.system(size: 48, weight: .bold, design: .rounded).monospacedDigit())
+                        .font(.system(size: 52, weight: .bold, design: .rounded).monospacedDigit())
                         .foregroundStyle(.teal)
 
                     HStack(spacing: 16) {
-                        Text("Raw: \(rawWPM) WPM")
-                        Text("Recall: \(compPct)%")
+                        Label("\(rawWPM) Raw WPM", systemImage: "speedometer")
+                        Label("\(compPct)% Recall", systemImage: "checkmark.seal.fill")
                             .foregroundStyle(compPct >= 80 ? .teal : .orange)
                     }
                     .font(.subheadline.weight(.semibold).monospacedDigit())
@@ -874,6 +1044,31 @@ struct IOSReadingDrillFlowView: View {
                 .padding(18)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16))
+
+                if !session.passage.questions.isEmpty {
+                    VStack(alignment: .leading, spacing: 10) {
+                        Text("Question Breakdown")
+                            .font(.headline)
+                        ForEach(Array(session.passage.questions.enumerated()), id: \.element.id) { idx, q in
+                            let chosen = session.selectedMCQAnswers[q.id]
+                            let isCorrect = chosen == q.correctIndex
+                            VStack(alignment: .leading, spacing: 5) {
+                                HStack(alignment: .top) {
+                                    Image(systemName: isCorrect ? "checkmark.circle.fill" : "xmark.circle.fill")
+                                        .foregroundStyle(isCorrect ? .teal : .orange)
+                                    Text("Q\(idx + 1): \(q.prompt)")
+                                        .font(.subheadline.weight(.semibold))
+                                }
+                                Text("Answer: \(q.options[q.correctIndex]) — \(q.explanation)")
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                            }
+                            .padding(12)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 12))
+                        }
+                    }
+                }
 
                 if let oral = session.oralEvaluation,
                    (!oral.matchedConcepts.isEmpty || !oral.missedConcepts.isEmpty) {
@@ -934,14 +1129,20 @@ struct IOSReadingDrillFlowView: View {
                 .padding(14)
                 .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 12))
 
-                Button("Done") {
-                    readingState.closeActiveDrill()
+                Button {
+                    closeFlow()
+                } label: {
+                    Text("Done")
+                        .font(.headline)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 6)
                 }
                 .buttonStyle(.borderedProminent)
-                .frame(maxWidth: .infinity)
+                .tint(.teal)
             }
             .padding(16)
         }
+        .background(Color(.systemGroupedBackground))
         .navigationTitle("Results")
         .navigationBarTitleDisplayMode(.inline)
     }

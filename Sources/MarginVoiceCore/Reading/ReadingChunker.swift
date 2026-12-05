@@ -126,19 +126,28 @@ public enum ReadingChunker {
     }
 
     public static func optimalRecognitionPointIndex(for text: String) -> Int {
-        let count = text.count
-        guard count > 1 else { return 0 }
-        switch count {
+        let chars = Array(text)
+        guard chars.count > 1 else { return 0 }
+
+        // Compute ORP over core alphanumeric span so leading quotes/punctuation aren't highlighted
+        let firstAlnum = chars.firstIndex(where: { $0.isLetter || $0.isNumber }) ?? 0
+        let lastAlnum = chars.lastIndex(where: { $0.isLetter || $0.isNumber }) ?? (chars.count - 1)
+        let coreLength = max(1, lastAlnum - firstAlnum + 1)
+
+        let offset: Int
+        switch coreLength {
+        case 1:
+            offset = 0
         case 2...5:
-            return 1
+            offset = 1
         case 6...9:
-            return 2
+            offset = 2
         case 10...13:
-            return 3
+            offset = 3
         default:
-            let candidate = Int((Double(count) * 0.3).rounded(.down))
-            return min(max(1, candidate), count - 1)
+            offset = min(4, Int((Double(coreLength) * 0.28).rounded(.down)))
         }
+        return min(chars.count - 1, firstAlnum + offset)
     }
 
     public static func pauseMultiplier(

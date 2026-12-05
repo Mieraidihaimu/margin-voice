@@ -3,6 +3,7 @@ import GRDB
 
 public enum ReadingMode: String, Codable, CaseIterable, Sendable, Identifiable {
     case guidedPacer = "guided_pacer"
+    case singleWordORP = "single_word_orp"
     case phraseRSVP = "phrase_rsvp"
     case skimSprint = "skim_sprint"
     case baselineFreeRead = "baseline_free_read"
@@ -12,6 +13,7 @@ public enum ReadingMode: String, Codable, CaseIterable, Sendable, Identifiable {
     public var displayName: String {
         switch self {
         case .guidedPacer: return "Guided Pacer"
+        case .singleWordORP: return "1-Word ORP"
         case .phraseRSVP: return "Phrase RSVP"
         case .skimSprint: return "Skim & Scan"
         case .baselineFreeRead: return "Baseline Read"
@@ -21,7 +23,8 @@ public enum ReadingMode: String, Codable, CaseIterable, Sendable, Identifiable {
     public var shortLabel: String {
         switch self {
         case .guidedPacer: return "Pacer"
-        case .phraseRSVP: return "RSVP"
+        case .singleWordORP: return "1-Word"
+        case .phraseRSVP: return "Phrase"
         case .skimSprint: return "Skim"
         case .baselineFreeRead: return "Baseline"
         }
@@ -31,6 +34,8 @@ public enum ReadingMode: String, Codable, CaseIterable, Sendable, Identifiable {
         switch self {
         case .guidedPacer:
             return "Sweeping phrase highlight over full paragraphs to cut regressions"
+        case .singleWordORP:
+            return "One word at a time with a single highlighted focal letter locked at center"
         case .phraseRSVP:
             return "2–4 word syntactic chunks at a fixed focal point to suppress inner speech"
         case .skimSprint:
@@ -43,6 +48,7 @@ public enum ReadingMode: String, Codable, CaseIterable, Sendable, Identifiable {
     public var systemImage: String {
         switch self {
         case .guidedPacer: return "text.line.first.and.arrowtriangle.forward"
+        case .singleWordORP: return "scope"
         case .phraseRSVP: return "viewfinder"
         case .skimSprint: return "bolt.horizontal"
         case .baselineFreeRead: return "stopwatch"
@@ -52,6 +58,7 @@ public enum ReadingMode: String, Codable, CaseIterable, Sendable, Identifiable {
     public var defaultTargetWPM: Int {
         switch self {
         case .guidedPacer: return 280
+        case .singleWordORP: return 360
         case .phraseRSVP: return 320
         case .skimSprint: return 450
         case .baselineFreeRead: return 240
@@ -61,10 +68,19 @@ public enum ReadingMode: String, Codable, CaseIterable, Sendable, Identifiable {
     public var defaultChunkSize: Int {
         switch self {
         case .guidedPacer: return 3
+        case .singleWordORP: return 1
         case .phraseRSVP: return 2
         case .skimSprint: return 4
         case .baselineFreeRead: return 3
         }
+    }
+
+    public var locksSingleWord: Bool {
+        self == .singleWordORP
+    }
+
+    public var usesRSVPStage: Bool {
+        self == .singleWordORP || self == .phraseRSVP
     }
 
     public var usesAdaptiveSpeed: Bool {
