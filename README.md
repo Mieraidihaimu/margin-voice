@@ -39,11 +39,24 @@ Unstructured notes and open-ended blank pages make it hard to untangle stress, s
 ## Core Loop
 
 - **Decompress** *(18 Frameworks)* — Step-by-step protocols for worry management, stress reset, emotional discovery, structured thinking, idea exploration, and daily clarity with before/after check-ins.
-- **Articulate** *(8 Communication & Writing Frameworks)* — Short **Model → Drill → Self-Audit** exercises (`BLUF / Pyramid`, `SCQA`, `PREP`, `Story Spine`, `Show Don't Tell`, and more) with Leitner spaced repetition. Draft in text first or speak optionally.
+- **Articulate** *(16 communication and writing frameworks)* — Study a worked example, write or speak a response, then review it with a short checklist. Leitner spaced repetition schedules the next review.
 - **Read** — Paced reading drills (`Guided Pacer`, `1-Word ORP`, `Phrase RSVP`, `Skim & Scan`) with semantic phrase chunking and comprehension checks.
 - **Journal** — One unified chronological log and insights view across **Decompress** reflections, **Articulate** drills, and **Read** sessions.
 
-## Built-In Frameworks (18 Evidence-Based Protocols)
+## Articulate Writing Practice
+
+Each framework has three drills. Choose **Bite-Size Writing** to work on one to three sentences or **Outlines & Structure** to plan or revise a whole piece in four to five sentences. The third drill in each of these two groups uses your own material.
+
+| Skill | Frameworks |
+| :--- | :--- |
+| Bite-Size Writing | Active Voice · Known to New · Because, But, So · Claim, Evidence, Reasoning |
+| Outlines & Structure | Argument Outline · Problem, Cause, Solution · Point-by-Point Comparison · Reverse Outline |
+| Clarity & Persuasion | BLUF / Pyramid Principle · SCQA |
+| Impromptu & Argument | PREP · What? So What? Now What? |
+| Storytelling | Story Spine · Show, Don't Tell |
+| Technical & Crisp Messaging | Context → Trade-off → Decision · Hook → Bridge → Takeaway |
+
+## Decompress Frameworks (18 Evidence-Based Protocols)
 
 | Category | Framework | Steps | Purpose |
 | :--- | :--- | :--- | :--- |
@@ -78,6 +91,7 @@ Unstructured notes and open-ended blank pages make it hard to untangle stress, s
   - **Unified Journal & Insights:** Browse **Decompress**, **Articulate**, and **Read** entries in one feed, and track **Pre → Post** emotional/clarity shifts (`Swift Charts`), rubric trends, and effective WPM (`eWPM`).
 - **100% Local & Exportable:**
   - Local **SQLite** (`GRDB`) storage with zero cloud accounts or external APIs.
+  - From **Journal**, choose **Export Journal & Progress** to save the full history and progress summary in one Markdown file on macOS or iOS.
 
 ---
 
@@ -90,10 +104,11 @@ margin-voice/
 ├── Sources/
 │   ├── MarginVoiceCore/
 │   │   ├── Frameworks/                  # FrameworkCatalog (18 protocols) & models
+│   │   ├── Writing/                     # Articulate catalog, drills, review scheduler and exports
 │   │   ├── Storage/                     # SQLite migrations (DatabaseManager) & SessionStore
 │   │   ├── Audio/                       # AVAudioEngine 16 kHz capture & macOS global hotkeys
 │   │   ├── Transcription/               # On-device WhisperKit actor
-│   │   └── Export/                      # SessionMarkdownExporter (YAML frontmatter + takeaway)
+│   │   └── Export/                      # Markdown exports for sessions and journal history
 │   ├── MarginVoiceUI/                   # Shared SwiftUI views, theme and landscape artwork
 │   └── MarginVoice/                     # Native macOS app (AppKit HUD + SwiftUI split timeline)
 ├── iOS/MarginVoiceiOS/                  # Native iOS/iPadOS app + Assets.xcassets (AppIcon)

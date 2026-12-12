@@ -2,12 +2,16 @@ import MarginVoiceUI
 import Charts
 import MarginVoiceCore
 import SwiftUI
+import UniformTypeIdentifiers
 
 struct IOSHistoryTimelineView: View {
     @ObservedObject var appState: IOSAppState
     @State private var isInsightsPresented = false
     @State private var inspectedWritingAttempt: WritingAttempt?
     @State private var inspectedReadingEntry: (attempt: ReadingAttempt, title: String)?
+    @State private var journalExport: JournalMarkdownDocument?
+    @State private var journalExportFilename = ""
+    @State private var isJournalExportPresented = false
 
     private var chartableSessions: [ThinkingSession] {
         appState.filteredTimelineSummaries
@@ -89,6 +93,11 @@ struct IOSHistoryTimelineView: View {
         }
         .background(MVTheme.paperBackground.ignoresSafeArea())
         .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                Button(action: exportJournal) {
+                    Label("Export Journal & Progress", systemImage: "square.and.arrow.up")
+                }
+            }
             if appState.journalFilter == .all || appState.journalFilter == .decompress {
                 ToolbarItem(placement: .topBarTrailing) {
                     Menu {
@@ -107,6 +116,19 @@ struct IOSHistoryTimelineView: View {
                     .accessibilityLabel("Filter reflections")
                 }
             }
+        }
+        .fileExporter(
+            isPresented: $isJournalExportPresented,
+            document: journalExport,
+            contentTypes: JournalMarkdownDocument.readableContentTypes,
+            defaultFilename: journalExportFilename
+        ) { result in
+            journalExport = nil
+            if case .failure(let error) = result {
+                appState.errorMessage = "Could not export the journal. \(error.localizedDescription)"
+            }
+        } onCancellation: {
+            journalExport = nil
         }
         .sheet(isPresented: $isInsightsPresented) {
             IOSJournalInsightsSheet(
@@ -128,6 +150,18 @@ struct IOSHistoryTimelineView: View {
             if let item = inspectedReadingEntry {
                 IOSReadingAttemptSheet(attempt: item.attempt, passageTitle: item.title)
             }
+        }
+    }
+
+    private func exportJournal() {
+        let exportedAt = Date()
+        do {
+            let markdown = try JournalMarkdownExporter.export(databaseManager: appState.databaseManager, exportedAt: exportedAt)
+            journalExport = JournalMarkdownDocument(data: Data(markdown.utf8))
+            journalExportFilename = JournalMarkdownExporter.suggestedFilename(exportedAt: exportedAt)
+            isJournalExportPresented = true
+        } catch {
+            appState.errorMessage = "Could not export the journal. \(error.localizedDescription)"
         }
     }
 
@@ -368,6 +402,27 @@ struct IOSHistoryTimelineView: View {
             Text(title).studioFilter(selected: selected)
         }
         .buttonStyle(.plain)
+    }
+}
+
+private struct JournalMarkdownDocument: FileDocument {
+    static let readableContentTypes = [UTType(filenameExtension: "md", conformingTo: .plainText) ?? .plainText]
+
+    let data: Data
+
+    init(data: Data) {
+        self.data = data
+    }
+
+    init(configuration: ReadConfiguration) throws {
+        guard let data = configuration.file.regularFileContents else {
+            throw CocoaError(.fileReadCorruptFile)
+        }
+        self.data = data
+    }
+
+    func fileWrapper(configuration: WriteConfiguration) throws -> FileWrapper {
+        FileWrapper(regularFileWithContents: data)
     }
 }
 

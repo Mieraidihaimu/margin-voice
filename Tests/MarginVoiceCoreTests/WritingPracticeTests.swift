@@ -4,19 +4,21 @@ import XCTest
 
 final class WritingPracticeTests: XCTestCase {
     func testCatalogIntegrity() {
-        XCTAssertEqual(WritingCatalog.all.count, 8)
-        XCTAssertEqual(Set(WritingCatalog.all.map(\.id)).count, 8)
-        XCTAssertEqual(Set(WritingCatalog.all.map(\.slug)).count, 8)
+        let catalog = WritingCatalog.all
+        XCTAssertEqual(catalog.count, 16)
+        XCTAssertEqual(Set(catalog.map(\.id)).count, catalog.count)
+        XCTAssertEqual(Set(catalog.map(\.slug)).count, catalog.count)
 
         for pillar in WritingPillar.allCases {
             XCTAssertFalse(WritingCatalog.bites(in: pillar).isEmpty, "Pillar \(pillar) should not be empty")
         }
 
-        for bite in WritingCatalog.all {
+        for bite in catalog {
             XCTAssertFalse(bite.mentalModel.isEmpty)
             XCTAssertLessThanOrEqual(bite.mentalModel.count, 140, "Mental model too long for \(bite.id)")
             XCTAssertFalse(bite.beforeExample.isEmpty)
             XCTAssertFalse(bite.afterSegments.isEmpty)
+            XCTAssertEqual(Set(bite.afterSegments.map(\.id)).count, bite.afterSegments.count)
             XCTAssertGreaterThanOrEqual(bite.rubricCriteria.count, 3)
             XCTAssertEqual(Set(bite.rubricCriteria.map(\.id)).count, bite.rubricCriteria.count)
             XCTAssertGreaterThanOrEqual(bite.drills.count, 3)
@@ -25,9 +27,57 @@ final class WritingPracticeTests: XCTestCase {
             for drill in bite.drills {
                 XCTAssertEqual(drill.biteId, bite.id)
                 XCTAssertTrue([45, 60].contains(drill.targetSeconds))
+                XCTAssertGreaterThan(drill.minSentences, 0)
+                XCTAssertGreaterThanOrEqual(drill.maxSentences, drill.minSentences)
                 XCTAssertFalse(drill.prompt.isEmpty)
             }
         }
+    }
+
+    func testWritingTargetsAndWorkedExamples() {
+        XCTAssertEqual(WritingCatalog.activeVoice.drills[0].sentenceTarget, "1 sentence")
+        XCTAssertEqual(WritingCatalog.knownToNew.drills[0].sentenceTarget, "2 sentences")
+        XCTAssertEqual(WritingCatalog.blufPyramid.drills[0].sentenceTarget, "3–4 sentences")
+
+        for pillar in [WritingPillar.biteSizeWriting, .outlinesAndStructure] {
+            let bites = WritingCatalog.bites(in: pillar)
+            XCTAssertEqual(bites.count, 4)
+            for bite in bites {
+                let example = bite.afterSegments.map(\.text).joined(separator: " ")
+                let sentences = WritingScheduler.sentenceCount(in: example)
+                for drill in bite.drills {
+                    XCTAssertEqual(sentences, drill.minSentences, drill.id)
+                    XCTAssertEqual(sentences, drill.maxSentences, drill.id)
+                }
+            }
+        }
+    }
+
+    @MainActor
+    func testWritingFiltersAndPracticeAcrossScales() throws {
+        let state = WritingPracticeState(
+            databaseManager: try DatabaseManager(path: nil),
+            transcriber: WhisperTranscriber()
+        )
+        for bite in [WritingCatalog.activeVoice, WritingCatalog.reverseOutline] {
+            state.selectedPillarFilter = bite.pillar
+            state.searchText = bite.title
+            XCTAssertEqual(state.filteredBites, [bite])
+            state.startBite(bite)
+            state.advanceToDrill()
+            let response = bite.afterSegments.map(\.text).joined(separator: " ")
+            state.activeBite?.draftText = response
+            state.submitTextDrill()
+            let attempt = try XCTUnwrap(state.completeAudit(confidence: .gotIt))
+            XCTAssertEqual(attempt.biteId, bite.id)
+            let markdown = state.markdown(for: attempt)
+            let promptLines = bite.drills[0].prompt.components(separatedBy: "\n")
+            XCTAssertTrue(markdown.contains(promptLines.map { "> \($0)" }.joined(separator: "\n")))
+            state.startBite(bite)
+            XCTAssertEqual(state.activeBite?.drill, bite.drills[1])
+            state.closeActiveBite()
+        }
+        XCTAssertEqual(state.overview.totalAttempts, 2)
     }
 
     func testSchedulerDeterminismAndEdgeCases() {
@@ -145,7 +195,7 @@ final class WritingPracticeTests: XCTestCase {
 
         // 3. Queue priority: Overdue BLUF -> Unstarted PREP/others -> Upcoming SCQA
         let queue = try store.fetchUpNextQueue(now: now)
-        XCTAssertEqual(queue.count, 8)
+        XCTAssertEqual(queue.count, WritingCatalog.all.count)
         XCTAssertEqual(queue.first?.bite.id, bluf.id)
         XCTAssertEqual(queue.first?.reason, .dueReview)
         // Rotates to drill[1] since drill[0] was attempted last
@@ -162,7 +212,7 @@ final class WritingPracticeTests: XCTestCase {
 
         // 4. Overview stats & trend points
         let overview = try store.fetchOverview(now: now)
-        XCTAssertEqual(overview.totalBites, 8)
+        XCTAssertEqual(overview.totalBites, WritingCatalog.all.count)
         XCTAssertEqual(overview.sharpCount, 1)
         XCTAssertEqual(overview.dueCount, 1)
         XCTAssertEqual(overview.totalAttempts, 2)

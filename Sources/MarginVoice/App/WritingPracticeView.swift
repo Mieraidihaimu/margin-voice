@@ -564,7 +564,7 @@ struct WritingPracticeView: View {
                     HStack(spacing: 12) {
                         Label(active.drill.audience, systemImage: "person.2")
                         Label("\(active.drill.targetSeconds)s cap", systemImage: "timer")
-                        Label("\(active.drill.minSentences)–\(active.drill.maxSentences) sentences", systemImage: "text.alignleft")
+                        Label(active.drill.sentenceTarget, systemImage: "text.alignleft")
                     }
                     .font(.caption2)
                     .foregroundStyle(.secondary)
@@ -621,7 +621,7 @@ struct WritingPracticeView: View {
             if shouldShow {
                 VStack(alignment: .leading, spacing: 8) {
                     VStack(alignment: .leading, spacing: 4) {
-                        Text("BEFORE · RAMBLING")
+                        Text("BEFORE")
                             .font(.caption2.bold())
                             .foregroundStyle(.orange)
                         Text(active.bite.beforeExample)
@@ -837,11 +837,11 @@ struct WritingPracticeView: View {
 
         return VStack(alignment: .leading, spacing: 12) {
             HStack {
-                Text("Aim for \(active.drill.minSentences)–\(active.drill.maxSentences) tight sentences.")
+                Text("Aim for \(active.drill.sentenceTarget).")
                     .font(.caption)
                     .foregroundStyle(.secondary)
                 Spacer()
-                Text("\(sentences) sentences · \(words) words")
+                Text("^[\(sentences) sentence](inflect: true) · ^[\(words) word](inflect: true)")
                     .font(.caption.monospacedDigit().weight(.semibold))
                     .foregroundStyle(inTarget ? .teal : .secondary)
             }
@@ -900,7 +900,7 @@ struct WritingPracticeView: View {
                         .font(.caption2.bold())
                         .foregroundStyle(.secondary)
                     Spacer()
-                    Text("\(WritingScheduler.sentenceCount(in: active.transcript)) sentences · \(WritingScheduler.wordCount(in: active.transcript)) words")
+                    Text("^[\(WritingScheduler.sentenceCount(in: active.transcript)) sentence](inflect: true) · ^[\(WritingScheduler.wordCount(in: active.transcript)) word](inflect: true)")
                         .font(.caption2.monospacedDigit())
                         .foregroundStyle(.secondary)
                 }
@@ -1105,6 +1105,8 @@ struct WritingPracticeView: View {
 
     private func pillarAccent(_ pillar: WritingPillar) -> Color {
         switch pillar {
+        case .biteSizeWriting: return .green
+        case .outlinesAndStructure: return .orange
         case .clarityPersuasion: return .indigo
         case .impromptuArgument: return .teal
         case .storytelling: return .purple

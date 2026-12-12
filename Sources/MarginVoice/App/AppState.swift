@@ -702,9 +702,22 @@ public final class AppState: NSObject, ObservableObject, AVAudioPlayerDelegate {
 
     public func exportActiveSessionMarkdown() {
         guard let detail = activeDetail else { return }
+        saveMarkdown(filename: SessionMarkdownExporter.suggestedFilename(for: detail.session), item: "session") {
+            SessionMarkdownExporter.export(detail: detail)
+        }
+    }
+
+    public func exportJournalMarkdown() {
+        let exportedAt = Date()
+        saveMarkdown(filename: JournalMarkdownExporter.suggestedFilename(exportedAt: exportedAt), item: "journal") {
+            try JournalMarkdownExporter.export(databaseManager: databaseManager, exportedAt: exportedAt)
+        }
+    }
+
+    private func saveMarkdown(filename: String, item: String, contents: () throws -> String) {
         let panel = NSSavePanel()
         panel.canCreateDirectories = true
-        panel.nameFieldStringValue = SessionMarkdownExporter.suggestedFilename(for: detail.session)
+        panel.nameFieldStringValue = filename
         if let mdType = UTType(filenameExtension: "md") {
             panel.allowedContentTypes = [mdType, .plainText]
         } else {
@@ -712,10 +725,10 @@ public final class AppState: NSObject, ObservableObject, AVAudioPlayerDelegate {
         }
 
         if panel.runModal() == .OK, let url = panel.url {
-            let markdown = SessionMarkdownExporter.export(detail: detail)
             do {
+                let markdown = try contents()
                 try markdown.write(to: url, atomically: true, encoding: .utf8)
-                statusBanner = "Exported session to \(url.lastPathComponent)"
+                statusBanner = "Exported \(item) to \(url.lastPathComponent)"
             } catch {
                 errorMessage = "Export failed: \(error.localizedDescription)"
             }

@@ -51,7 +51,9 @@ public enum WritingMarkdownExporter {
         if let drill {
             lines.append("## Drill Prompt: \(drill.title)")
             lines.append("")
-            lines.append("> \(drill.prompt)")
+            for line in drill.prompt.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline) {
+                lines.append("> \(line)")
+            }
             lines.append("")
         }
 

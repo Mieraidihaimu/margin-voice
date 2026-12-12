@@ -2,6 +2,8 @@ import Foundation
 import GRDB
 
 public enum WritingPillar: String, Codable, CaseIterable, Sendable, Identifiable {
+    case biteSizeWriting = "bite_size_writing"
+    case outlinesAndStructure = "outlines_and_structure"
     case clarityPersuasion = "clarity_persuasion"
     case impromptuArgument = "impromptu_argument"
     case storytelling = "storytelling"
@@ -11,6 +13,8 @@ public enum WritingPillar: String, Codable, CaseIterable, Sendable, Identifiable
 
     public var displayName: String {
         switch self {
+        case .biteSizeWriting: return "Bite-Size Writing"
+        case .outlinesAndStructure: return "Outlines & Structure"
         case .clarityPersuasion: return "Clarity & Persuasion"
         case .impromptuArgument: return "Impromptu & Argument"
         case .storytelling: return "Storytelling"
@@ -20,6 +24,8 @@ public enum WritingPillar: String, Codable, CaseIterable, Sendable, Identifiable
 
     public var subtitle: String {
         switch self {
+        case .biteSizeWriting: return "Sharpen a sentence or build a paragraph"
+        case .outlinesAndStructure: return "Plan a whole piece or reorganize a draft"
         case .clarityPersuasion: return "Lead with the answer and earn buy-in quickly"
         case .impromptuArgument: return "Structure thoughts live without trailing off"
         case .storytelling: return "Anchor abstract claims in concrete scenes"
@@ -29,6 +35,8 @@ public enum WritingPillar: String, Codable, CaseIterable, Sendable, Identifiable
 
     public var systemImage: String {
         switch self {
+        case .biteSizeWriting: return "pencil.line"
+        case .outlinesAndStructure: return "list.bullet.indent"
         case .clarityPersuasion: return "arrow.up.right.circle"
         case .impromptuArgument: return "waveform.and.mic"
         case .storytelling: return "book.pages"
@@ -69,6 +77,13 @@ public struct WritingDrill: Codable, Hashable, Identifiable, Sendable {
     public let minSentences: Int
     public let maxSentences: Int
     public let starterCue: String?
+
+    public var sentenceTarget: String {
+        if minSentences == maxSentences {
+            return minSentences == 1 ? "1 sentence" : "\(minSentences) sentences"
+        }
+        return "\(minSentences)–\(maxSentences) sentences"
+    }
 
     public init(
         id: String,

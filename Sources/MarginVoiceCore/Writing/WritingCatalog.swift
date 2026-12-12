@@ -9,7 +9,15 @@ public enum WritingCatalog {
         storySpine,
         showDontTell,
         contextTradeOffDecision,
-        hookBridgeTakeaway
+        hookBridgeTakeaway,
+        activeVoice,
+        knownToNew,
+        becauseButSo,
+        claimEvidenceReasoning,
+        argumentOutline,
+        problemCauseSolution,
+        pointByPointComparison,
+        reverseOutline
     ]
 
     public static func bite(withId id: String) -> WritingBite? {

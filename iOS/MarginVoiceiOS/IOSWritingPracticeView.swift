@@ -456,7 +456,7 @@ struct IOSWritingBiteFlowView: View {
 
             // Before / After contrast
             VStack(alignment: .leading, spacing: 10) {
-                Text("Before (Rambling)")
+                Text("Before")
                     .font(.caption2.bold())
                     .foregroundStyle(.orange)
                 Text(active.bite.beforeExample)
@@ -645,11 +645,11 @@ struct IOSWritingBiteFlowView: View {
                 let words = WritingScheduler.wordCount(in: active.draftText)
                 VStack(alignment: .leading, spacing: 10) {
                     HStack {
-                        Text("Target: \(active.drill.minSentences)–\(active.drill.maxSentences) sentences")
+                        Text("Target: \(active.drill.sentenceTarget)")
                             .font(.caption)
                             .foregroundStyle(.secondary)
                         Spacer()
-                        Text("\(sentences) sentences · \(words) words")
+                        Text("^[\(sentences) sentence](inflect: true) · ^[\(words) word](inflect: true)")
                             .font(.caption.monospacedDigit().weight(.semibold))
                             .foregroundStyle(.teal)
                     }

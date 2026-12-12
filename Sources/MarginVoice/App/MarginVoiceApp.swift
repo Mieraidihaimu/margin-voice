@@ -54,6 +54,10 @@ struct MarginVoiceApp: App {
                 }
                 .keyboardShortcut("e", modifiers: [.command, .shift])
                 .disabled(appState.activeDetail == nil)
+
+                Button("Export Journal & Progress…") {
+                    appState.exportJournalMarkdown()
+                }
             }
 
             CommandMenu("Voice") {
@@ -133,6 +137,13 @@ struct MainContentView: View {
                     }
                     .help("Export session timeline to Markdown")
                     .disabled(appState.activeDetail == nil)
+                } else if appState.destination == .history {
+                    Button {
+                        appState.exportJournalMarkdown()
+                    } label: {
+                        Label("Export Journal & Progress", systemImage: "square.and.arrow.up")
+                    }
+                    .help("Save the full journal and progress as Markdown")
                 }
             }
         }
