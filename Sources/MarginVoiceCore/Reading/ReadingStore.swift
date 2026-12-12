@@ -133,6 +133,12 @@ public final class ReadingStore: Sendable {
         }
     }
 
+    public func deleteAttempt(id: String) throws {
+        try dbQueue.write { db in
+            _ = try ReadingAttempt.deleteOne(db, key: id)
+        }
+    }
+
     public func fetchAttempts(mode: ReadingMode? = nil, limit: Int? = nil) throws -> [ReadingAttempt] {
         try dbQueue.read { db in
             var query = ReadingAttempt.order(Column("created_at").desc)

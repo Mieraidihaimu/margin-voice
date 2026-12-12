@@ -12,6 +12,7 @@ let package = Package(
             name: "MarginVoiceCore",
             targets: ["MarginVoiceCore"]
         ),
+        .library(name: "MarginVoiceUI", targets: ["MarginVoiceUI"]),
         .executable(
             name: "MarginVoice",
             targets: ["MarginVoice"]
@@ -33,10 +34,16 @@ let package = Package(
                 .swiftLanguageMode(.v5)
             ]
         ),
+        .target(
+            name: "MarginVoiceUI",
+            dependencies: ["MarginVoiceCore"],
+            resources: [.process("Art")],
+            swiftSettings: [.swiftLanguageMode(.v5)]
+        ),
         .executableTarget(
             name: "MarginVoice",
             dependencies: [
-                "MarginVoiceCore"
+                "MarginVoiceCore", "MarginVoiceUI"
             ],
             path: "Sources/MarginVoice",
             resources: [

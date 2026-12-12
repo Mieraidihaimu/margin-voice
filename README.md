@@ -5,8 +5,8 @@
 <h1 align="center">MarginVoice</h1>
 
 <p align="center">
-  <strong>Local-first macOS &amp; iOS companion for voice-guided thinking, worry management, and emotional discovery.</strong><br/>
-  On-device transcription via <strong>WhisperKit</strong> · Local persistence via <strong>SQLite (GRDB)</strong> · Native <strong>SwiftUI + Swift Charts</strong>
+  <strong>Local-first macOS &amp; iOS studio for framework-based thinking, articulating, writing, and decompressing.</strong><br/>
+  Text-first workflows with optional on-device voice (<strong>WhisperKit</strong>) · Local persistence via <strong>SQLite (GRDB)</strong> · Native <strong>SwiftUI + Swift Charts</strong>
 </p>
 
 ---
@@ -15,22 +15,33 @@
 
 <table>
   <tr>
-    <td align="center"><strong>1. Frameworks Gallery</strong></td>
-    <td align="center"><strong>2. Step-by-Step Timeline</strong></td>
-    <td align="center"><strong>3. Emotional Shift &amp; History</strong></td>
+    <td align="center"><strong>Decompress</strong></td>
+    <td align="center"><strong>Guided session</strong></td>
+    <td align="center"><strong>Journal</strong></td>
   </tr>
   <tr>
     <td align="center"><img src="docs/screenshots/ios-frameworks.png" width="260" alt="Frameworks Gallery" /></td>
     <td align="center"><img src="docs/screenshots/ios-session.png" width="260" alt="Active Session Timeline" /></td>
-    <td align="center"><img src="docs/screenshots/ios-timeline.png" width="260" alt="Longitudinal Timeline and Intensity Shift Chart" /></td>
+    <td align="center"><img src="docs/screenshots/ios-timeline.png" width="260" alt="Journal and insights" /></td>
   </tr>
 </table>
+
+![Decompress on macOS in dark mode](docs/screenshots/mac-frameworks.png)
+
+Select a guide to preview the steps and pin it for later. Use the play button or a Quick Start card to begin immediately. Search by name or feeling, or use the topic menu to narrow the library.
 
 ---
 
 ## Why MarginVoice?
 
-Typing out anxious spirals, murky feelings, or half-formed decisions often breaks your train of thought. **MarginVoice** lets you pick a structured cognitive framework and **talk through it step by step** along a visual timeline—answering focused exploration questions out loud while keeping every recording and transcript 100% private on-device.
+Unstructured notes and open-ended blank pages make it hard to untangle stress, sharpen an argument, or build lasting mental clarity. **MarginVoice** organizes your daily practice around four connected spaces—**Decompress**, **Articulate**, **Read**, and **Journal**—letting you learn and apply evidence-based cognitive and communication frameworks in writing or out loud, 100% private on-device.
+
+## Core Loop
+
+- **Decompress** *(18 Frameworks)* — Step-by-step protocols for worry management, stress reset, emotional discovery, structured thinking, idea exploration, and daily clarity with before/after check-ins.
+- **Articulate** *(8 Communication & Writing Frameworks)* — Short **Model → Drill → Self-Audit** exercises (`BLUF / Pyramid`, `SCQA`, `PREP`, `Story Spine`, `Show Don't Tell`, and more) with Leitner spaced repetition. Draft in text first or speak optionally.
+- **Read** — Paced reading drills (`Guided Pacer`, `1-Word ORP`, `Phrase RSVP`, `Skim & Scan`) with semantic phrase chunking and comprehension checks.
+- **Journal** — One unified chronological log and insights view across **Decompress** reflections, **Articulate** drills, and **Read** sessions.
 
 ## Built-In Frameworks (18 Evidence-Based Protocols)
 
@@ -59,16 +70,14 @@ Typing out anxious spirals, murky feelings, or half-formed decisions often break
 
 ## Core Capabilities
 
-- **Voice-First Step Articulation:**
-  - **macOS:** Hold `Option–Space` (or `Control–Shift–Space`) globally or use the toolbar toggle to record via `AVAudioEngine` with a floating waveform HUD (`NSPanel`).
-  - **iOS:** Use the thumb-zone **Hold-to-Speak** mic pill (or tap-to-toggle for hands-free speaking) with live audio-reactive timeline nodes and haptic feedback.
-  - Record multiple takes per step, pin specific exploration questions, edit transcripts inline, and play back optional `.wav` clips.
-- **Timeline Visualizations:**
-  - **Intra-Session Spine:** Completed steps collapse into 2-line summaries, the active step pulses with your microphone's live RMS level, and upcoming steps show the remaining arc.
-  - **Longitudinal Shift Chart:** Native `Swift Charts` visualization plotting **Pre → Post** emotional intensity (`1–10`) across sessions, filterable by category and high relief (`Δ ≥ 2`).
+- **Text-First & Voice-Optional Capture:**
+  - Draft structured responses inline in **Decompress** sessions and **Articulate** drills, with Markdown export (`YAML` frontmatter, takeaways, and role-tagged frameworks).
+  - Optionally dictate via on-device **WhisperKit** (`tiny.en`, `base.en`, `small.en`) using `Option–Space` / `Control–Shift–Space` on macOS or hold-to-speak on iOS, with inline transcript editing and optional `.wav` clips.
+- **Timeline & Mastery Visualizations:**
+  - **Intra-Session Spine:** Completed steps collapse cleanly while active steps show exploration prompts, cues, and notes.
+  - **Unified Journal & Insights:** Browse **Decompress**, **Articulate**, and **Read** entries in one feed, and track **Pre → Post** emotional/clarity shifts (`Swift Charts`), rubric trends, and effective WPM (`eWPM`).
 - **100% Local & Exportable:**
-  - On-device **WhisperKit** transcription (`tiny.en`, `base.en`, `small.en`) and local **SQLite** (`GRDB`) storage.
-  - Export any session to structured **Markdown** with YAML frontmatter, key takeaways, exploration prompts, and timestamped voice entries.
+  - Local **SQLite** (`GRDB`) storage with zero cloud accounts or external APIs.
 
 ---
 
@@ -85,10 +94,11 @@ margin-voice/
 │   │   ├── Audio/                       # AVAudioEngine 16 kHz capture & macOS global hotkeys
 │   │   ├── Transcription/               # On-device WhisperKit actor
 │   │   └── Export/                      # SessionMarkdownExporter (YAML frontmatter + takeaway)
+│   ├── MarginVoiceUI/                   # Shared SwiftUI views, theme and landscape artwork
 │   └── MarginVoice/                     # Native macOS app (AppKit HUD + SwiftUI split timeline)
 ├── iOS/MarginVoiceiOS/                  # Native iOS/iPadOS app + Assets.xcassets (AppIcon)
 ├── Tests/MarginVoiceCoreTests/          # XCTest suite
-└── docs/screenshots/                    # App icon and simulator screenshots
+└── docs/screenshots/                    # App icon and macOS and iOS screenshots
 ```
 
 ---

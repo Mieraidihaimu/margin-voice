@@ -1,9 +1,42 @@
+import Combine
 import MarginVoiceCore
+import MarginVoiceUI
 import SwiftUI
+import UIKit
+
+enum MVTheme {
+    static let paperBackground = Studio.paper
+    static let cardSurface = Studio.surface
+    static let subtleSurface = Studio.muted
+    static let hairlineBorder = Studio.border
+    static let accent = Studio.accent
+    static let warmAmber = Studio.amber
+}
+
+extension View {
+    func mvEditorialCard(cornerRadius: CGFloat = 14, highlighted: Bool = false) -> some View {
+        studioCard(radius: cornerRadius, highlighted: highlighted)
+    }
+}
 
 @main
 struct MarginVoiceiOSApp: App {
     @StateObject private var appState = IOSAppState()
+
+    init() {
+        Self.configureEditorialNavigationAppearance()
+    }
+
+    private static func configureEditorialNavigationAppearance() {
+        let baseDescriptor = UIFontDescriptor.preferredFontDescriptor(withTextStyle: .largeTitle)
+        if let serifDescriptor = baseDescriptor.withDesign(.serif) {
+            let boldSerifDescriptor = serifDescriptor.withSymbolicTraits(.traitBold) ?? serifDescriptor
+            let largeFont = UIFont(descriptor: boldSerifDescriptor, size: 34)
+            UINavigationBar.appearance().largeTitleTextAttributes = [
+                .font: largeFont
+            ]
+        }
+    }
 
     var body: some Scene {
         WindowGroup {
@@ -12,20 +45,28 @@ struct MarginVoiceiOSApp: App {
                 writingState: appState.writingState,
                 readingState: appState.readingState
             )
+            .tint(MVTheme.accent)
         }
     }
 }
 
 struct IOSRootView: View {
+    @Environment(\.scenePhase) private var scenePhase
     @ObservedObject var appState: IOSAppState
     @ObservedObject var writingState: WritingPracticeState
-    @ObservedObject var readingState: ReadingPracticeState
+    let readingState: ReadingPracticeState
+    @State private var isReadingDrillPresented = false
+
+    private var keepScreenAwake: Bool {
+        scenePhase == .active && (appState.selectedTab == .reading || isReadingDrillPresented || appState.isRecording)
+    }
 
     var body: some View {
         TabView(selection: $appState.selectedTab) {
             NavigationStack(path: $appState.frameworksNavPath) {
                 IOSFrameworkPickerView(appState: appState)
-                    .navigationTitle("Frameworks")
+                    .navigationTitle("Decompress")
+                    .toolbarTitleDisplayMode(.inlineLarge)
                     .toolbar { settingsToolbarItem }
                     .navigationDestination(for: String.self) { sessionId in
                         IOSSessionDetailView(appState: appState, sessionId: sessionId)
@@ -35,7 +76,7 @@ struct IOSRootView: View {
                 appState.handleNavigationPop(oldPath: oldPath, newPath: newPath)
             }
             .tabItem {
-                Label("Frameworks", systemImage: "square.grid.2x2")
+                Label("Decompress", systemImage: "wind")
             }
             .tag(IOSTab.frameworks)
 
@@ -44,31 +85,30 @@ struct IOSRootView: View {
                     practiceState: writingState,
                     whisperState: appState.whisperState
                 )
-                .navigationTitle("Practice")
+                .navigationTitle("Articulate")
+                .toolbarTitleDisplayMode(.inlineLarge)
                 .toolbar { settingsToolbarItem }
             }
             .tabItem {
-                Label("Practice", systemImage: "text.quote")
+                Label("Articulate", systemImage: "text.alignleft")
             }
-            .badge(writingState.overview.dueCount)
             .tag(IOSTab.writing)
 
             NavigationStack {
-                IOSReadingPracticeView(
-                    readingState: readingState,
-                    whisperState: appState.whisperState
-                )
-                .navigationTitle("Reading")
+                IOSReadingPracticeView(readingState: readingState)
+                .navigationTitle("Read")
+                .toolbarTitleDisplayMode(.inlineLarge)
                 .toolbar { settingsToolbarItem }
             }
             .tabItem {
-                Label("Reading", systemImage: "gauge.with.dots.needle.67percent")
+                Label("Read", systemImage: "book")
             }
             .tag(IOSTab.reading)
 
             NavigationStack(path: $appState.historyNavPath) {
                 IOSHistoryTimelineView(appState: appState)
-                    .navigationTitle("Timeline")
+                    .navigationTitle("Journal")
+                    .toolbarTitleDisplayMode(.inlineLarge)
                     .toolbar { settingsToolbarItem }
                     .navigationDestination(for: String.self) { sessionId in
                         IOSSessionDetailView(appState: appState, sessionId: sessionId)
@@ -78,7 +118,7 @@ struct IOSRootView: View {
                 appState.handleNavigationPop(oldPath: oldPath, newPath: newPath)
             }
             .tabItem {
-                Label("Timeline", systemImage: "chart.xyaxis.line")
+                Label("Journal", systemImage: "text.book.closed")
             }
             .tag(IOSTab.history)
         }
@@ -104,15 +144,23 @@ struct IOSRootView: View {
             )
         }
         .fullScreenCover(
-            isPresented: Binding(
-                get: { readingState.activeSession != nil },
-                set: { if !$0 { readingState.closeActiveDrill() } }
-            )
+            isPresented: $isReadingDrillPresented,
+            onDismiss: {
+                if readingState.activeSession != nil {
+                    readingState.closeActiveDrill()
+                }
+            }
         ) {
             IOSReadingDrillFlowView(
                 readingState: readingState,
                 whisperState: appState.whisperState
             )
+        }
+        .onReceive(readingState.$activeSession.map { $0 != nil }.removeDuplicates()) {
+            isReadingDrillPresented = $0
+        }
+        .onChange(of: keepScreenAwake, initial: true) { _, awake in
+            UIApplication.shared.isIdleTimerDisabled = awake
         }
         .alert(
             "MarginVoice",
@@ -130,13 +178,12 @@ struct IOSRootView: View {
     }
 
     private var settingsToolbarItem: some ToolbarContent {
-        ToolbarItem(placement: .topBarLeading) {
+        ToolbarItem(placement: .topBarTrailing) {
             Button {
                 appState.isSettingsPresented = true
             } label: {
                 Image(systemName: "gearshape")
-                    .frame(minWidth: 44, minHeight: 44)
-                    .contentShape(Rectangle())
+                    .accessibilityLabel("Settings")
             }
         }
     }
@@ -147,34 +194,46 @@ private struct IOSSessionDetailView: View {
     let sessionId: String
 
     var body: some View {
-        ZStack(alignment: .bottom) {
-            IOSSessionTimelineView(appState: appState)
-            if !appState.isEditingTake {
-                IOSVoiceBar(appState: appState)
+        IOSSessionTimelineView(appState: appState)
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                if !appState.isEditingTake {
+                    IOSVoiceBar(appState: appState)
+                }
             }
-        }
-        .navigationTitle(appState.activeDetail?.session.title ?? "Session")
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbar(.hidden, for: .tabBar)
-        .navigationBarBackButtonHidden(appState.isRecording)
-        .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
-                if let detail = appState.activeDetail,
-                   !detail.takes.isEmpty,
-                   let exportURL = appState.exportMarkdownFileURL() {
-                    ShareLink(item: exportURL) {
-                        Image(systemName: "square.and.arrow.up")
-                            .frame(minWidth: 44, minHeight: 44)
-                            .contentShape(Rectangle())
+            .background(MVTheme.paperBackground.ignoresSafeArea())
+            .navigationTitle("")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar(.hidden, for: .tabBar)
+            .navigationBarBackButtonHidden(appState.isRecording)
+            .toolbar {
+                ToolbarItemGroup(placement: .topBarTrailing) {
+                    if let detail = appState.activeDetail {
+                        if !detail.takes.isEmpty, let exportURL = appState.exportMarkdownFileURL() {
+                            ShareLink(item: exportURL) {
+                                Image(systemName: "square.and.arrow.up")
+                                    .frame(minWidth: 36, minHeight: 36)
+                            }
+                        }
+
+                        if detail.session.isCompleted {
+                            Button("Reopen") {
+                                appState.reopenActiveSession()
+                            }
+                            .font(.subheadline)
+                        } else {
+                            Button("Done") {
+                                appState.isCompletionCheckInPresented = true
+                            }
+                            .font(.subheadline.weight(.semibold))
+                        }
                     }
                 }
             }
-        }
-        .onAppear {
-            if appState.activeDetail?.session.id != sessionId,
-               let detail = try? appState.sessionStore.fetchSessionDetail(sessionId: sessionId) {
-                appState.activeDetail = detail
+            .onAppear {
+                if appState.activeDetail?.session.id != sessionId,
+                   let detail = try? appState.sessionStore.fetchSessionDetail(sessionId: sessionId) {
+                    appState.activeDetail = detail
+                }
             }
-        }
     }
 }

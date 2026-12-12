@@ -79,6 +79,7 @@ public final class ReadingPracticeState: ObservableObject {
     private let transcriber: WhisperTranscriber
     private let modelNameProvider: () -> String
     private let anchorResolver = AnchorResolver()
+    private var chaptersByPassageID: [String: (passage: ReadingPassage, chapters: [PassageChapter])] = [:]
 
     @Published public var overview: ReadingOverview
     @Published public var selectedMode: ReadingMode = .guidedPacer {
@@ -174,7 +175,12 @@ public final class ReadingPracticeState: ObservableObject {
     }
 
     public func chapters(for passage: ReadingPassage) -> [PassageChapter] {
-        ReadingChunker.splitIntoChaptersIfLong(passage, targetWords: 400)
+        if let cached = chaptersByPassageID[passage.id], cached.passage == passage {
+            return cached.chapters
+        }
+        let chapters = ReadingChunker.splitIntoChaptersIfLong(passage, targetWords: 400)
+        chaptersByPassageID[passage.id] = (passage, chapters)
+        return chapters
     }
 
     // MARK: - Import
@@ -222,16 +228,26 @@ public final class ReadingPracticeState: ObservableObject {
         guard passage.source != .builtIn else { return }
         do {
             try readingStore.deletePassage(id: passage.id)
+            chaptersByPassageID.removeValue(forKey: passage.id)
             refresh()
         } catch {
             errorMessage = "Could not remove passage: \(error.localizedDescription)"
         }
     }
 
+    public func deleteAttempt(_ attempt: ReadingAttempt) {
+        do {
+            try readingStore.deleteAttempt(id: attempt.id)
+            refresh()
+        } catch {
+            errorMessage = "Could not delete reading attempt: \(error.localizedDescription)"
+        }
+    }
+
     // MARK: - Drill Lifecycle
 
     public func startDrill(passage: ReadingPassage, chapterIndex: Int = 0) {
-        let chapters = ReadingChunker.splitIntoChaptersIfLong(passage, targetWords: 400)
+        let chapters = chapters(for: passage)
         let safeIdx = chapters.indices.contains(chapterIndex) ? chapterIndex : 0
         let chapter = chapters[safeIdx]
 

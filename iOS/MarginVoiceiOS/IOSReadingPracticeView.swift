@@ -1,19 +1,34 @@
+import MarginVoiceUI
 import Charts
 import MarginVoiceCore
 import SwiftUI
 import UIKit
 import UniformTypeIdentifiers
 
-private enum IOSReadingSegment: String, CaseIterable {
-    case train = "Train"
-    case progress = "Progress"
+private enum IOSReadingLevelFilter: String, CaseIterable, Identifiable {
+    case all = "All"
+    case light = "Light"
+    case medium = "Medium"
+    case dense = "Dense"
+
+    var id: String { rawValue }
+
+    func matches(_ difficulty: Int) -> Bool {
+        switch self {
+        case .all: return true
+        case .light: return difficulty <= 2
+        case .medium: return difficulty == 3
+        case .dense: return difficulty >= 4
+        }
+    }
 }
 
 struct IOSReadingPracticeView: View {
     @ObservedObject var readingState: ReadingPracticeState
-    let whisperState: WhisperPipelineState
 
-    @State private var segment: IOSReadingSegment = .train
+    @State private var levelFilter: IOSReadingLevelFilter = .all
+    @State private var isSettingsPresented: Bool = false
+    @State private var isProgressPresented: Bool = false
     @State private var isFileImporterPresented: Bool = false
     @State private var isPasteSheetPresented: Bool = false
     @State private var pasteTitle: String = ""
@@ -22,34 +37,72 @@ struct IOSReadingPracticeView: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
-                Picker("Section", selection: $segment) {
-                    ForEach(IOSReadingSegment.allCases, id: \.self) { seg in
-                        Text(seg.rawValue).tag(seg)
-                    }
-                }
-                .pickerStyle(.segmented)
-
+            VStack(alignment: .leading, spacing: 20) {
                 if let status = readingState.statusMessage {
                     statusPill(status)
                 }
 
-                if segment == .train {
-                    trainContent
+                compactModeBar
+
+                levelFilterBar
+
+                let passages = displayedPassages
+                if passages.isEmpty {
+                    ContentUnavailableView(
+                        "No Matching Passages",
+                        systemImage: "magnifyingglass",
+                        description: Text("Try clearing your search or selecting All.")
+                    )
+                    .padding(.vertical, 28)
                 } else {
-                    progressContent
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 280), spacing: 14)], spacing: 12) {
+                        ForEach(passages) { passage in
+                            passageRowCard(passage)
+                        }
+                    }
                 }
             }
-            .padding(.horizontal, 16)
-            .padding(.top, 8)
-            .padding(.bottom, 24)
+            .padding(.horizontal, 18)
+            .padding(.top, 10)
+            .padding(.bottom, 32)
+            .frame(maxWidth: 960)
+            .frame(maxWidth: .infinity)
         }
-        .background(Color(.systemGroupedBackground))
+        .background(MVTheme.paperBackground.ignoresSafeArea())
         .searchable(
             text: $readingState.searchText,
             placement: .navigationBarDrawer(displayMode: .automatic),
-            prompt: "Search passages or concepts..."
+            prompt: "Search passages or topics"
         )
+        .toolbar {
+            ToolbarItemGroup(placement: .topBarTrailing) {
+                Menu {
+                    Button {
+                        isPasteSheetPresented = true
+                    } label: {
+                        Label("Paste Article", systemImage: "doc.on.clipboard")
+                    }
+
+                    Button {
+                        isFileImporterPresented = true
+                    } label: {
+                        Label("Import PDF or Markdown", systemImage: "doc.badge.plus")
+                    }
+                } label: {
+                    Image(systemName: "plus")
+                        .frame(minWidth: 36, minHeight: 36)
+                }
+                .accessibilityLabel("Add reading material")
+
+                Button {
+                    isProgressPresented = true
+                } label: {
+                    Image(systemName: "chart.bar")
+                        .frame(minWidth: 36, minHeight: 36)
+                }
+                .accessibilityLabel("Reading progress")
+            }
+        }
         .fileImporter(
             isPresented: $isFileImporterPresented,
             allowedContentTypes: [.pdf, .plainText, UTType(filenameExtension: "md") ?? .plainText],
@@ -67,6 +120,16 @@ struct IOSReadingPracticeView: View {
                 readingState.errorMessage = error.localizedDescription
             }
         }
+        .sheet(isPresented: $isSettingsPresented) {
+            IOSReadingSettingsSheet(readingState: readingState)
+                .presentationDetents([.medium, .large])
+                .presentationDragIndicator(.visible)
+        }
+        .sheet(isPresented: $isProgressPresented) {
+            IOSReadingProgressSheet(readingState: readingState)
+                .presentationDetents([.medium, .large])
+                .presentationDragIndicator(.visible)
+        }
         .sheet(isPresented: $isPasteSheetPresented) {
             iosPasteSheet
         }
@@ -74,7 +137,7 @@ struct IOSReadingPracticeView: View {
             iosChapterSheet(for: passage)
         }
         .alert(
-            "Reading Training",
+            "Read",
             isPresented: Binding(
                 get: { readingState.errorMessage != nil },
                 set: { if !$0 { readingState.errorMessage = nil } }
@@ -88,393 +151,119 @@ struct IOSReadingPracticeView: View {
         }
     }
 
-    // MARK: - Train Tab
-
-    @ViewBuilder
-    private var trainContent: some View {
-        metricsStrip
-
-        modeAndSettingsCard
-
-        HStack(spacing: 10) {
-            Button {
-                isFileImporterPresented = true
-            } label: {
-                Label("Import PDF / MD", systemImage: "doc.badge.plus")
-                    .font(.subheadline.weight(.medium))
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 4)
-            }
-            .buttonStyle(.bordered)
-            .tint(.primary)
-
-            Button {
-                isPasteSheetPresented = true
-            } label: {
-                Label("Paste Article", systemImage: "doc.on.clipboard")
-                    .font(.subheadline.weight(.medium))
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 4)
-            }
-            .buttonStyle(.bordered)
-            .tint(.primary)
-        }
-
-        difficultyFilterRow
-
-        let passages = readingState.filteredPassages
-        if passages.isEmpty {
-            ContentUnavailableView(
-                "No Matching Passages",
-                systemImage: "magnifyingglass",
-                description: Text("Try clearing your search or selecting All difficulty levels.")
-            )
-            .padding(.vertical, 28)
-        } else {
-            VStack(spacing: 12) {
-                ForEach(passages) { passage in
-                    passageRowCard(passage)
-                }
-            }
-        }
+    private var displayedPassages: [ReadingPassage] {
+        readingState.filteredPassages.filter { levelFilter.matches($0.difficulty) }
     }
 
-    private var metricsStrip: some View {
-        let ov = readingState.overview
-        return HStack(spacing: 10) {
-            statPill(
-                label: "Best eWPM",
-                value: ov.bestEffectiveWPM > 0 ? "\(Int(ov.bestEffectiveWPM.rounded()))" : "—",
-                tint: .teal
-            )
-            statPill(
-                label: "Avg Recall",
-                value: ov.totalDrills > 0 ? "\(Int((ov.averageComprehension * 100).rounded()))%" : "—",
-                tint: .indigo
-            )
-            statPill(
-                label: "Target WPM",
-                value: "\(readingState.targetWPM)",
-                tint: .orange
-            )
-        }
-    }
-
-    private func statPill(label: String, value: String, tint: Color) -> some View {
-        VStack(alignment: .leading, spacing: 3) {
-            Text(label)
-                .font(.caption2.weight(.medium))
-                .foregroundStyle(.secondary)
-            Text(value)
-                .font(.title3.bold().monospacedDigit())
-                .foregroundStyle(tint)
-        }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 10)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 12))
-    }
-
-    private var modeAndSettingsCard: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 8) {
-                    ForEach(ReadingMode.allCases) { mode in
-                        let selected = readingState.selectedMode == mode
-                        Button {
-                            readingState.selectedMode = mode
-                        } label: {
-                            HStack(spacing: 5) {
-                                Image(systemName: mode.systemImage)
-                                Text(mode.shortLabel)
-                            }
-                            .font(.caption.weight(.semibold))
-                            .padding(.horizontal, 12)
-                            .padding(.vertical, 8)
-                            .background(
-                                selected ? Color.teal : Color(.tertiarySystemGroupedBackground),
-                                in: Capsule()
-                            )
-                            .foregroundStyle(selected ? .white : .primary)
-                        }
-                        .buttonStyle(.plain)
-                    }
+    private var compactModeBar: some View {
+        Button {
+            isSettingsPresented = true
+        } label: {
+            HStack(spacing: 14) {
+                Image(systemName: readingState.selectedMode.systemImage)
+                    .font(.title2)
+                    .frame(width: 44, height: 44)
+                    .background(.white.opacity(0.16), in: Circle())
+                VStack(alignment: .leading, spacing: 5) {
+                    Text("Reading mode")
+                        .font(.caption.weight(.medium))
+                    Text(modeSummaryLabel)
+                        .font(.headline)
+                        .multilineTextAlignment(.leading)
                 }
+                Spacer(minLength: 0)
+                Image(systemName: "slider.horizontal.3")
+                    .font(.headline)
+                    .accessibilityLabel("Adjust reading mode")
             }
-
-            Text(readingState.selectedMode.subtitle)
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
-
-            Divider()
-
-            if readingState.selectedMode.usesAdaptiveSpeed {
-                HStack {
-                    Text("Speed")
-                        .font(.subheadline.weight(.medium))
-                    Spacer()
-                    HStack(spacing: 8) {
-                        Button {
-                            readingState.targetWPM = ReadingPacerMath.clampedWPM(readingState.targetWPM - 15)
-                        } label: {
-                            Image(systemName: "minus")
-                                .frame(width: 30, height: 28)
-                        }
-                        .buttonStyle(.bordered)
-
-                        Text("\(readingState.targetWPM) WPM")
-                            .font(.subheadline.bold().monospacedDigit())
-                            .frame(minWidth: 74)
-
-                        Button {
-                            readingState.targetWPM = ReadingPacerMath.clampedWPM(readingState.targetWPM + 15)
-                        } label: {
-                            Image(systemName: "plus")
-                                .frame(width: 30, height: 28)
-                        }
-                        .buttonStyle(.bordered)
-                    }
-                }
+            .foregroundStyle(.white)
+            .padding(20)
+            .background {
+                Landscape.forest
+                    .overlay(LinearGradient(colors: [.black.opacity(0.72), .black.opacity(0.35)],
+                                            startPoint: .leading, endPoint: .trailing))
             }
-
-            HStack {
-                Text("Chunk Size")
-                    .font(.subheadline.weight(.medium))
-                Spacer()
-                if readingState.selectedMode.locksSingleWord {
-                    Text("1 word · ORP locked")
-                        .font(.caption.weight(.semibold))
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 5)
-                        .background(Color.teal.opacity(0.14), in: Capsule())
-                        .foregroundStyle(.teal)
-                } else {
-                    Picker("Chunk Size", selection: $readingState.chunkSize) {
-                        ForEach(1...4, id: \.self) { count in
-                            Text("\(count)w").tag(count)
-                        }
-                    }
-                    .pickerStyle(.segmented)
-                    .frame(width: 170)
-                }
-            }
-
-            if !readingState.selectedMode.locksSingleWord {
-                HStack {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("Phrase Grouping")
-                            .font(.subheadline.weight(.medium))
-                        Text(readingState.chunkingStrategy.subtitle)
-                            .font(.caption2)
-                            .foregroundStyle(.secondary)
-                    }
-                    Spacer()
-                    Picker("Grouping", selection: $readingState.chunkingStrategy) {
-                        ForEach(ChunkingStrategy.allCases) { strategy in
-                            Text(strategy.displayName).tag(strategy)
-                        }
-                    }
-                    .pickerStyle(.segmented)
-                    .frame(width: 170)
-                }
-            }
-
-            Toggle("Punctuation pauses", isOn: $readingState.punctuationPausesEnabled)
-                .font(.subheadline.weight(.medium))
-                .tint(.teal)
-        }
-        .padding(14)
-        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 14))
-    }
-
-    private var difficultyFilterRow: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 8) {
-                filterChip(title: "All", isSelected: readingState.difficultyFilter == nil) {
-                    readingState.difficultyFilter = nil
-                }
-                ForEach(1...5, id: \.self) { level in
-                    filterChip(title: "L\(level)", isSelected: readingState.difficultyFilter == level) {
-                        readingState.difficultyFilter = level
-                    }
-                }
-            }
-        }
-    }
-
-    private func filterChip(title: String, isSelected: Bool, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Text(title)
-                .font(.caption.weight(.semibold))
-                .padding(.horizontal, 12)
-                .padding(.vertical, 6)
-                .background(
-                    isSelected ? Color.teal : Color(.secondarySystemGroupedBackground),
-                    in: Capsule()
-                )
-                .foregroundStyle(isSelected ? .white : .primary)
+            .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+    }
+
+    private var modeSummaryLabel: String {
+        if readingState.selectedMode.usesAdaptiveSpeed {
+            return "\(readingState.selectedMode.shortLabel) · \(readingState.targetWPM) wpm"
+        }
+        return readingState.selectedMode.shortLabel
+    }
+
+    private var levelFilterBar: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 6) {
+                ForEach(IOSReadingLevelFilter.allCases) { level in
+                    let isSelected = levelFilter == level
+                    Button {
+                        withAnimation(.snappy(duration: 0.2)) {
+                            levelFilter = level
+                        }
+                    } label: {
+                        Text(level.rawValue).studioFilter(selected: isSelected)
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+        }
     }
 
     private func passageRowCard(_ passage: ReadingPassage) -> some View {
         let chapters = readingState.chapters(for: passage)
         let estMins = max(1, Int((Double(passage.wordCount) / Double(max(120, readingState.targetWPM))).rounded(.up)))
 
-        return VStack(alignment: .leading, spacing: 10) {
-            HStack(alignment: .top, spacing: 8) {
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(passage.category.uppercased())
-                        .font(.caption2.weight(.bold))
-                        .foregroundStyle(.secondary)
-                    Text(passage.title)
-                        .font(.headline)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                Spacer()
-                difficultyDots(level: passage.difficulty)
-            }
-
-            HStack(spacing: 12) {
-                Label("\(passage.wordCount)w · ~\(estMins)m", systemImage: "text.word.spacing")
-                if !passage.questions.isEmpty {
-                    Label("\(passage.questions.count) Qs", systemImage: "checklist")
-                } else {
-                    Label("Oral Recall", systemImage: "mic")
-                }
-                if chapters.count > 1 {
-                    Label("\(chapters.count) parts", systemImage: "rectangle.stack")
-                }
-            }
-            .font(.caption)
-            .foregroundStyle(.secondary)
-
-            if !passage.expectedConcepts.isEmpty {
-                Text(passage.expectedConcepts.prefix(4).joined(separator: " · "))
-                    .font(.caption2)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-            }
-
-            HStack {
-                if passage.source != .builtIn {
-                    Button(role: .destructive) {
-                        readingState.deleteImportedPassage(passage)
-                    } label: {
-                        Image(systemName: "trash")
-                    }
-                    .buttonStyle(.borderless)
-                }
-                Spacer()
-                Button {
-                    if chapters.count > 1 {
-                        chapterPickerPassage = passage
-                    } else {
-                        readingState.startDrill(passage: passage, chapterIndex: 0)
-                    }
-                } label: {
-                    Label(chapters.count > 1 ? "Choose Part" : "Start Drill", systemImage: "play.fill")
-                        .font(.subheadline.weight(.semibold))
-                }
-                .buttonStyle(.borderedProminent)
-                .tint(.teal)
-            }
-        }
-        .padding(14)
-        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 14))
-    }
-
-    private func difficultyDots(level: Int) -> some View {
-        let tint: Color = level <= 2 ? .teal : (level == 3 ? .blue : .orange)
-        return HStack(spacing: 3) {
-            ForEach(1...5, id: \.self) { idx in
-                Circle()
-                    .fill(idx <= level ? tint : Color.secondary.opacity(0.22))
-                    .frame(width: 5, height: 5)
-            }
-        }
-        .padding(.horizontal, 7)
-        .padding(.vertical, 4)
-        .background(tint.opacity(0.12), in: Capsule())
-    }
-
-    // MARK: - Progress Tab
-
-    @ViewBuilder
-    private var progressContent: some View {
-        let ov = readingState.overview
-
-        VStack(alignment: .leading, spacing: 10) {
-            Text("Effective WPM Trend")
-                .font(.headline)
-            if ov.trendPoints.isEmpty {
-                ContentUnavailableView(
-                    "No Drills Yet",
-                    systemImage: "chart.line.uptrend.xyaxis",
-                    description: Text("Complete a reading drill to track eWPM and comprehension.")
-                )
-                .padding(.vertical, 24)
+        return Button {
+            if chapters.count > 1 {
+                chapterPickerPassage = passage
             } else {
-                Chart {
-                    ForEach(ov.trendPoints) { pt in
-                        LineMark(
-                            x: .value("Drill", pt.index),
-                            y: .value("Raw WPM", pt.rawWPM),
-                            series: .value("Series", "Raw WPM")
-                        )
-                        .foregroundStyle(Color.secondary.opacity(0.45))
-                        .lineStyle(StrokeStyle(lineWidth: 1.5, dash: [4, 4]))
-
-                        LineMark(
-                            x: .value("Drill", pt.index),
-                            y: .value("Effective WPM", pt.effectiveWPM),
-                            series: .value("Series", "Effective WPM")
-                        )
-                        .foregroundStyle(.teal)
-                        .lineStyle(StrokeStyle(lineWidth: 2.5))
-
-                        PointMark(
-                            x: .value("Drill", pt.index),
-                            y: .value("Effective WPM", pt.effectiveWPM)
-                        )
-                        .foregroundStyle(pt.comprehensionScore >= 0.80 ? Color.teal : Color.orange)
-                    }
-                }
-                .frame(height: 190)
+                readingState.startDrill(passage: passage, chapterIndex: 0)
             }
-        }
-        .padding(14)
-        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 14))
+        } label: {
+            VStack(alignment: .leading, spacing: 6) {
+                HStack(alignment: .firstTextBaseline) {
+                    Text(passage.category.uppercased())
+                        .font(.caption2.weight(.semibold))
+                        .tracking(0.6)
+                        .foregroundStyle(Studio.accent)
 
-        if !ov.recentAttempts.isEmpty {
-            Text("Recent Drills")
-                .font(.headline)
-                .padding(.top, 4)
-
-            ForEach(ov.recentAttempts.prefix(12)) { attempt in
-                let title = readingState.allPassages.first(where: { $0.id == attempt.passageID })?.title ?? attempt.passageID
-                HStack {
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text(title)
-                            .font(.subheadline.weight(.medium))
-                            .lineLimit(1)
-                        Text("\(attempt.mode.displayName) · \(attempt.createdAt.formatted(date: .abbreviated, time: .shortened))")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                    }
                     Spacer()
-                    VStack(alignment: .trailing, spacing: 2) {
-                        Text("\(Int(attempt.effectiveWPM.rounded())) eWPM")
-                            .font(.subheadline.bold().monospacedDigit())
-                            .foregroundStyle(.teal)
-                        Text("\(Int(attempt.rawWPM.rounded())) raw · \(Int((attempt.comprehensionScore * 100).rounded()))%")
-                            .font(.caption2.monospacedDigit())
-                            .foregroundStyle(.secondary)
-                    }
+
+                    Text(chapters.count > 1 ? "~\(estMins) min · \(chapters.count) parts" : "~\(estMins) min")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
                 }
-                .padding(12)
-                .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 12))
+
+                Text(passage.title)
+                    .font(.headline.weight(.medium))
+                    .fontDesign(.serif)
+                    .foregroundStyle(.primary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .multilineTextAlignment(.leading)
+
+                if !passage.expectedConcepts.isEmpty {
+                    Text(passage.expectedConcepts.prefix(3).joined(separator: " · "))
+                        .font(.subheadline)
+                        .foregroundStyle(Studio.secondary)
+                        .multilineTextAlignment(.leading)
+                }
+            }
+            .padding(16)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .mvEditorialCard(cornerRadius: 14)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .contextMenu {
+            if passage.source != .builtIn {
+                Button("Delete Passage", role: .destructive) {
+                    readingState.deleteImportedPassage(passage)
+                }
             }
         }
     }
@@ -482,7 +271,7 @@ struct IOSReadingPracticeView: View {
     private func statusPill(_ text: String) -> some View {
         HStack(spacing: 8) {
             Image(systemName: "checkmark.circle.fill")
-                .foregroundStyle(.teal)
+                .foregroundStyle(MVTheme.accent)
             Text(text)
                 .font(.caption.weight(.medium))
             Spacer()
@@ -492,10 +281,11 @@ struct IOSReadingPracticeView: View {
                 Image(systemName: "xmark")
                     .font(.caption2)
             }
+            .buttonStyle(.plain)
         }
         .padding(.horizontal, 12)
-        .padding(.vertical, 8)
-        .background(Color.teal.opacity(0.12), in: RoundedRectangle(cornerRadius: 10))
+        .padding(.vertical, 10)
+        .mvEditorialCard(cornerRadius: 12)
     }
 
     private var iosPasteSheet: some View {
@@ -546,7 +336,7 @@ struct IOSReadingPracticeView: View {
                         }
                         Spacer()
                         Image(systemName: "play.circle.fill")
-                            .foregroundStyle(.teal)
+                            .foregroundStyle(MVTheme.accent)
                     }
                 }
             }
@@ -561,26 +351,225 @@ struct IOSReadingPracticeView: View {
     }
 }
 
+private struct IOSReadingSettingsSheet: View {
+    @Environment(\.dismiss) private var dismiss
+    @ObservedObject var readingState: ReadingPracticeState
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section("Mode") {
+                    ForEach(ReadingMode.allCases) { mode in
+                        let selected = readingState.selectedMode == mode
+                        Button {
+                            readingState.selectedMode = mode
+                        } label: {
+                            HStack(spacing: 12) {
+                                Image(systemName: mode.systemImage)
+                                    .foregroundStyle(selected ? MVTheme.accent : .secondary)
+                                    .frame(width: 24)
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(mode.shortLabel)
+                                        .font(.subheadline.weight(.medium))
+                                        .foregroundStyle(.primary)
+                                    Text(mode.subtitle)
+                                        .font(.caption)
+                                        .foregroundStyle(.secondary)
+                                }
+                                Spacer()
+                                if selected {
+                                    Image(systemName: "checkmark")
+                                        .font(.subheadline.weight(.semibold))
+                                        .foregroundStyle(MVTheme.accent)
+                                }
+                            }
+                        }
+                    }
+                }
+
+                if readingState.selectedMode.usesAdaptiveSpeed {
+                    Section("Reading Pace") {
+                        Stepper(value: $readingState.targetWPM, in: 120...750, step: 15) {
+                            HStack {
+                                Text("Target Speed")
+                                Spacer()
+                                Text("\(readingState.targetWPM) wpm")
+                                    .monospacedDigit()
+                                    .foregroundStyle(.secondary)
+                            }
+                        }
+                    }
+                }
+
+                Section("Display") {
+                    if readingState.selectedMode.locksSingleWord {
+                        LabeledContent("Focus Width", value: "Single word")
+                    } else {
+                        Picker("Focus Width", selection: $readingState.chunkSize) {
+                            ForEach(1...4, id: \.self) { count in
+                                Text(count == 1 ? "Word" : "\(count) words").tag(count)
+                            }
+                        }
+
+                        Picker("Phrasing", selection: $readingState.chunkingStrategy) {
+                            ForEach(ChunkingStrategy.allCases) { strategy in
+                                Text(strategy.displayName).tag(strategy)
+                            }
+                        }
+                    }
+
+                    Toggle("Pause at punctuation", isOn: $readingState.punctuationPausesEnabled)
+                        .tint(MVTheme.accent)
+                }
+            }
+            .navigationTitle("Reading Options")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("Done") { dismiss() }
+                }
+            }
+        }
+    }
+}
+
+private struct IOSReadingProgressSheet: View {
+    @Environment(\.dismiss) private var dismiss
+    @ObservedObject var readingState: ReadingPracticeState
+
+    var body: some View {
+        let ov = readingState.overview
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 20) {
+                    HStack(spacing: 12) {
+                        statCard(
+                            label: "Best Pace",
+                            value: ov.bestEffectiveWPM > 0 ? "\(Int(ov.bestEffectiveWPM.rounded())) wpm" : "—"
+                        )
+                        statCard(
+                            label: "Avg Recall",
+                            value: ov.totalDrills > 0 ? "\(Int((ov.averageComprehension * 100).rounded()))%" : "—"
+                        )
+                        statCard(
+                            label: "Sessions",
+                            value: "\(ov.totalDrills)"
+                        )
+                    }
+
+                    VStack(alignment: .leading, spacing: 10) {
+                        Text("Effective Pace Over Time")
+                            .font(.headline.weight(.medium))
+                            .fontDesign(.serif)
+
+                        if ov.trendPoints.isEmpty {
+                            ContentUnavailableView(
+                                "No Reading History Yet",
+                                systemImage: "book",
+                                description: Text("Finish a passage to track pace and comprehension.")
+                            )
+                            .padding(.vertical, 20)
+                        } else {
+                            Chart {
+                                ForEach(ov.trendPoints) { pt in
+                                    LineMark(
+                                        x: .value("Session", pt.index),
+                                        y: .value("Raw", pt.rawWPM),
+                                        series: .value("Series", "Raw")
+                                    )
+                                    .foregroundStyle(Color.secondary.opacity(0.4))
+                                    .lineStyle(StrokeStyle(lineWidth: 1.5, dash: [4, 4]))
+
+                                    LineMark(
+                                        x: .value("Session", pt.index),
+                                        y: .value("Effective", pt.effectiveWPM),
+                                        series: .value("Series", "Effective")
+                                    )
+                                    .foregroundStyle(MVTheme.accent)
+                                    .lineStyle(StrokeStyle(lineWidth: 2.5))
+
+                                    PointMark(
+                                        x: .value("Session", pt.index),
+                                        y: .value("Effective", pt.effectiveWPM)
+                                    )
+                                    .foregroundStyle(pt.comprehensionScore >= 0.80 ? MVTheme.accent : MVTheme.warmAmber)
+                                }
+                            }
+                            .frame(height: 180)
+                        }
+                    }
+                    .padding(16)
+                    .mvEditorialCard(cornerRadius: 14)
+
+                    if !ov.recentAttempts.isEmpty {
+                        VStack(alignment: .leading, spacing: 10) {
+                            Text("Recent Reading")
+                                .font(.footnote.weight(.medium))
+                                .foregroundStyle(.secondary)
+
+                            ForEach(ov.recentAttempts.prefix(12)) { attempt in
+                                let title = readingState.allPassages.first(where: { $0.id == attempt.passageID })?.title ?? attempt.passageID
+                                HStack {
+                                    VStack(alignment: .leading, spacing: 3) {
+                                        Text(title)
+                                            .font(.subheadline.weight(.medium))
+                                            .fontDesign(.serif)
+                                            .lineLimit(1)
+                                        Text("\(attempt.mode.shortLabel) · \(attempt.createdAt.formatted(date: .abbreviated, time: .shortened))")
+                                            .font(.caption)
+                                            .foregroundStyle(.secondary)
+                                    }
+                                    Spacer()
+                                    VStack(alignment: .trailing, spacing: 2) {
+                                        Text("\(Int(attempt.effectiveWPM.rounded())) wpm")
+                                            .font(.subheadline.monospacedDigit().weight(.medium))
+                                            .foregroundStyle(MVTheme.accent)
+                                        Text("\(Int((attempt.comprehensionScore * 100).rounded()))% recall")
+                                            .font(.caption2.monospacedDigit())
+                                            .foregroundStyle(.secondary)
+                                    }
+                                }
+                                .padding(14)
+                                .mvEditorialCard(cornerRadius: 12)
+                            }
+                        }
+                    }
+                }
+                .padding(20)
+            }
+            .background(MVTheme.paperBackground.ignoresSafeArea())
+            .navigationTitle("Reading Progress")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("Done") { dismiss() }
+                }
+            }
+        }
+    }
+
+    private func statCard(label: String, value: String) -> some View {
+        VStack(alignment: .leading, spacing: 3) {
+            Text(label)
+                .font(.caption2)
+                .foregroundStyle(.secondary)
+            Text(value)
+                .font(.headline.monospacedDigit())
+                .foregroundStyle(.primary)
+        }
+        .padding(12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .mvEditorialCard(cornerRadius: 12)
+    }
+}
+
 // MARK: - Full-Screen Active Drill Flow (iOS)
 
 struct IOSReadingDrillFlowView: View {
-    @Environment(\.dismiss) private var dismiss
     @ObservedObject var readingState: ReadingPracticeState
-    @ObservedObject var pacerEngine: ReadingPacerEngine
     let whisperState: WhisperPipelineState
 
     @State private var showSourceReview: Bool = false
-
-    init(readingState: ReadingPracticeState, whisperState: WhisperPipelineState) {
-        self.readingState = readingState
-        self.pacerEngine = readingState.pacerEngine
-        self.whisperState = whisperState
-    }
-
-    private func closeFlow() {
-        readingState.closeActiveDrill()
-        dismiss()
-    }
 
     var body: some View {
         NavigationStack {
@@ -588,20 +577,18 @@ struct IOSReadingDrillFlowView: View {
                 if let session = readingState.activeSession {
                     switch session.stage {
                     case .reading:
-                        iosReadingCanvas(session)
+                        IOSActiveReaderCanvas(session: session, pacerEngine: readingState.pacerEngine)
                     case .testing:
                         iosTestingView(session)
                     case .results:
                         iosResultsView(session)
                     }
-                } else {
-                    Color.clear.onAppear { dismiss() }
                 }
             }
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
                     Button {
-                        closeFlow()
+                        readingState.closeActiveDrill()
                     } label: {
                         Label("Close", systemImage: "xmark")
                     }
@@ -623,252 +610,10 @@ struct IOSReadingDrillFlowView: View {
         }
     }
 
-    private func iosReadingCanvas(_ session: ReadingActiveSession) -> some View {
-        VStack(spacing: 0) {
-            ProgressView(value: session.mode == .baselineFreeRead ? 0 : pacerEngine.progressFraction)
-                .progressViewStyle(.linear)
-                .tint(.teal)
-
-            Group {
-                if session.mode.usesRSVPStage {
-                    iosRSVPCanvas(session)
-                } else {
-                    iosGuidedParagraphCanvas(session)
-                }
-            }
-            .contentShape(Rectangle())
-            .onTapGesture {
-                if session.mode != .baselineFreeRead {
-                    pacerEngine.togglePause()
-                }
-            }
-            .gesture(
-                DragGesture(minimumDistance: 36)
-                    .onEnded { value in
-                        if value.translation.width < -36 && session.mode != .baselineFreeRead {
-                            pacerEngine.rewindOneSentence()
-                        }
-                    }
-            )
-
-            // Compact bottom pill for live WPM adjustment & finish
-            HStack(spacing: 10) {
-                if session.mode != .baselineFreeRead {
-                    Button {
-                        pacerEngine.rewindOneSentence()
-                    } label: {
-                        Image(systemName: "backward.frame.fill")
-                            .frame(width: 34, height: 34)
-                    }
-                    .buttonStyle(.bordered)
-
-                    HStack(spacing: 6) {
-                        Button("-25") { pacerEngine.adjustWPM(by: -25) }
-                            .font(.caption.bold())
-                        Text("\(pacerEngine.targetWPM)")
-                            .font(.subheadline.bold().monospacedDigit())
-                            .frame(minWidth: 38)
-                        Button("+25") { pacerEngine.adjustWPM(by: 25) }
-                            .font(.caption.bold())
-                    }
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 8)
-                    .background(Color(.secondarySystemGroupedBackground), in: Capsule())
-
-                    Button {
-                        pacerEngine.togglePause()
-                    } label: {
-                        Image(systemName: pacerEngine.isPaused ? "play.fill" : "pause.fill")
-                            .frame(width: 34, height: 34)
-                    }
-                    .buttonStyle(.bordered)
-                }
-
-                Spacer()
-
-                Button {
-                    pacerEngine.finishEarly()
-                } label: {
-                    Text("Done")
-                        .font(.subheadline.bold())
-                }
-                .buttonStyle(.borderedProminent)
-                .tint(.teal)
-            }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 12)
-            .background(.ultraThinMaterial)
-        }
-        .background(Color(.systemGroupedBackground))
-        .navigationTitle(session.mode.displayName)
-        .navigationBarTitleDisplayMode(.inline)
-    }
-
-    private func iosRSVPCanvas(_ session: ReadingActiveSession) -> some View {
-        let chunk = pacerEngine.currentChunk
-        let text = chunk?.text ?? ""
-        let orpIdx = chunk?.orpIndex ?? 0
-        let isSingleWord = session.mode == .singleWordORP
-
-        return VStack(spacing: 20) {
-            Spacer()
-
-            VStack(spacing: 0) {
-                ZStack {
-                    Rectangle()
-                        .fill(Color.secondary.opacity(0.22))
-                        .frame(height: 1)
-                    Rectangle()
-                        .fill(Color.orange)
-                        .frame(width: 3, height: 12)
-                }
-
-                Group {
-                    if isSingleWord {
-                        iosFixedReticleSingleWord(text, orpIndex: orpIdx)
-                            .font(.system(size: 36, weight: .semibold, design: .rounded))
-                    } else {
-                        iosRSVPFormattedText(text, orpIndex: orpIdx)
-                            .font(.system(size: 28, weight: .semibold, design: .rounded))
-                            .minimumScaleFactor(0.72)
-                            .lineLimit(1)
-                    }
-                }
-                .padding(.horizontal, 18)
-                .frame(maxWidth: .infinity, minHeight: 96)
-                .background(Color(.secondarySystemGroupedBackground))
-
-                ZStack {
-                    Rectangle()
-                        .fill(Color.secondary.opacity(0.22))
-                        .frame(height: 1)
-                    Rectangle()
-                        .fill(Color.orange)
-                        .frame(width: 3, height: 12)
-                }
-            }
-            .clipShape(RoundedRectangle(cornerRadius: 18))
-            .overlay(
-                RoundedRectangle(cornerRadius: 18)
-                    .strokeBorder(Color.secondary.opacity(0.2), lineWidth: 1)
-            )
-            .padding(.horizontal, 18)
-
-            if pacerEngine.isPaused {
-                Label("Paused · Tap anywhere to resume", systemImage: "pause.circle.fill")
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(.orange)
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 6)
-                    .background(Color.orange.opacity(0.14), in: Capsule())
-            } else {
-                Text(isSingleWord ? "Lock gaze on the orange letter · Tap to pause · Swipe left to rewind" : "Tap to pause · Swipe left to rewind sentence")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .multilineTextAlignment(.center)
-                    .padding(.horizontal, 24)
-            }
-
-            Spacer()
-        }
-    }
-
-    private func iosFixedReticleSingleWord(_ text: String, orpIndex: Int) -> some View {
-        let chars = Array(text)
-        let safeIdx = chars.isEmpty ? 0 : min(max(0, orpIndex), chars.count - 1)
-        let prefix = chars.isEmpty ? "" : String(chars[..<safeIdx])
-        let focal = chars.isEmpty ? "" : String(chars[safeIdx])
-        let suffix = safeIdx + 1 < chars.count ? String(chars[(safeIdx + 1)...]) : ""
-
-        return HStack(spacing: 0) {
-            Text(prefix)
-                .foregroundStyle(.primary)
-                .frame(maxWidth: .infinity, alignment: .trailing)
-                .lineLimit(1)
-            Text(focal)
-                .foregroundStyle(.orange)
-                .bold()
-            Text(suffix)
-                .foregroundStyle(.primary)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .lineLimit(1)
-        }
-    }
-
-    private func iosRSVPFormattedText(_ text: String, orpIndex: Int) -> Text {
-        guard !text.isEmpty else { return Text("") }
-        let chars = Array(text)
-        let safeIdx = min(max(0, orpIndex), chars.count - 1)
-        let prefix = String(chars[..<safeIdx])
-        let focal = String(chars[safeIdx])
-        let suffix = safeIdx + 1 < chars.count ? String(chars[(safeIdx + 1)...]) : ""
-        return Text(prefix).foregroundColor(.primary)
-            + Text(focal).foregroundColor(.orange).bold()
-            + Text(suffix).foregroundColor(.primary)
-    }
-
-    private func iosGuidedParagraphCanvas(_ session: ReadingActiveSession) -> some View {
-        let activeChunk = pacerEngine.currentChunk
-        let chunksByBlock = Dictionary(grouping: session.chunks, by: \.blockID)
-
-        return ScrollViewReader { proxy in
-            ScrollView {
-                VStack(alignment: .leading, spacing: 18) {
-                    ForEach(session.blocks) { block in
-                        let blockChunks = chunksByBlock[block.stableKey] ?? []
-                        Group {
-                            if blockChunks.isEmpty || session.mode == .baselineFreeRead {
-                                Text(block.text)
-                            } else {
-                                Text(buildIOSAttributedBlock(blockChunks: blockChunks, activeChunkID: activeChunk?.id, mode: session.mode))
-                            }
-                        }
-                        .font(block.kind == .heading ? .title3.bold() : .system(size: 18))
-                        .lineSpacing(7)
-                        .id(block.stableKey)
-                    }
-                }
-                .padding(22)
-            }
-            .onChange(of: activeChunk?.blockID) { _, newBlockID in
-                if let newBlockID {
-                    withAnimation(.easeInOut(duration: 0.2)) {
-                        proxy.scrollTo(newBlockID, anchor: .center)
-                    }
-                }
-            }
-        }
-    }
-
-    private func buildIOSAttributedBlock(
-        blockChunks: [TextChunk],
-        activeChunkID: Int?,
-        mode: ReadingMode
-    ) -> AttributedString {
-        var result = AttributedString()
-        for (idx, chunk) in blockChunks.enumerated() {
-            var segment = AttributedString(idx == 0 ? chunk.text : " " + chunk.text)
-            if let activeID = activeChunkID {
-                if chunk.id == activeID {
-                    segment.backgroundColor = Color.teal.opacity(0.26)
-                    segment.foregroundColor = .primary
-                } else if chunk.id < activeID {
-                    segment.foregroundColor = Color.primary.opacity(0.42)
-                } else if mode == .skimSprint && !chunk.isSkimAnchor {
-                    segment.foregroundColor = Color.primary.opacity(0.32)
-                } else {
-                    segment.foregroundColor = .primary
-                }
-            }
-            result.append(segment)
-        }
-        return result
-    }
-
     private func iosTestingView(_ session: ReadingActiveSession) -> some View {
         let letters = ["A", "B", "C", "D", "E"]
         return ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
+            LazyVStack(alignment: .leading, spacing: 16) {
                 Text("Passage locked — verify comprehension now.")
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
@@ -1150,7 +895,7 @@ struct IOSReadingDrillFlowView: View {
                 .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 12))
 
                 Button {
-                    closeFlow()
+                    readingState.closeActiveDrill()
                 } label: {
                     Text("Done")
                         .font(.headline)
@@ -1165,5 +910,201 @@ struct IOSReadingDrillFlowView: View {
         .background(Color(.systemGroupedBackground))
         .navigationTitle("Results")
         .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+private struct IOSActiveReaderCanvas: View {
+    let session: ReadingActiveSession
+    @ObservedObject var pacerEngine: ReadingPacerEngine
+    private let paragraphCanvas: ReadingParagraphCanvas
+
+    init(session: ReadingActiveSession, pacerEngine: ReadingPacerEngine) {
+        self.session = session
+        self.pacerEngine = pacerEngine
+        self.paragraphCanvas = ReadingParagraphCanvas(session: session, pacerEngine: pacerEngine)
+    }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            ProgressView(value: session.mode == .baselineFreeRead ? 0 : pacerEngine.progressFraction)
+                .progressViewStyle(.linear)
+                .tint(.teal)
+
+            Group {
+                if session.mode.usesRSVPStage {
+                    iosRSVPCanvas(session)
+                } else {
+                    paragraphCanvas
+                }
+            }
+            .contentShape(Rectangle())
+            .onTapGesture {
+                if session.mode != .baselineFreeRead {
+                    pacerEngine.togglePause()
+                }
+            }
+            .gesture(
+                DragGesture(minimumDistance: 36)
+                    .onEnded { value in
+                        if value.translation.width < -36 && session.mode != .baselineFreeRead {
+                            pacerEngine.rewindOneSentence()
+                        }
+                    }
+            )
+
+            // Compact bottom pill for live WPM adjustment & finish
+            HStack(spacing: 10) {
+                if session.mode != .baselineFreeRead {
+                    Button {
+                        pacerEngine.rewindOneSentence()
+                    } label: {
+                        Image(systemName: "backward.frame.fill")
+                            .frame(width: 34, height: 34)
+                    }
+                    .buttonStyle(.bordered)
+
+                    HStack(spacing: 6) {
+                        Button("-25") { pacerEngine.adjustWPM(by: -25) }
+                            .font(.caption.bold())
+                        Text("\(pacerEngine.targetWPM)")
+                            .font(.subheadline.bold().monospacedDigit())
+                            .frame(minWidth: 38)
+                        Button("+25") { pacerEngine.adjustWPM(by: 25) }
+                            .font(.caption.bold())
+                    }
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 8)
+                    .background(Color(.secondarySystemGroupedBackground), in: Capsule())
+
+                    Button {
+                        pacerEngine.togglePause()
+                    } label: {
+                        Image(systemName: pacerEngine.isPaused ? "play.fill" : "pause.fill")
+                            .frame(width: 34, height: 34)
+                    }
+                    .buttonStyle(.bordered)
+                }
+
+                Spacer()
+
+                Button {
+                    pacerEngine.finishEarly()
+                } label: {
+                    Text("Done")
+                        .font(.subheadline.bold())
+                }
+                .buttonStyle(.borderedProminent)
+                .tint(.teal)
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 12)
+            .background(.ultraThinMaterial)
+        }
+        .background(Color(.systemGroupedBackground))
+        .navigationTitle(session.mode.displayName)
+        .navigationBarTitleDisplayMode(.inline)
+    }
+
+    private func iosRSVPCanvas(_ session: ReadingActiveSession) -> some View {
+        let chunk = pacerEngine.currentChunk
+        let text = chunk?.text ?? ""
+        let orpIdx = chunk?.orpIndex ?? 0
+        let isSingleWord = session.mode == .singleWordORP
+
+        return VStack(spacing: 20) {
+            Spacer()
+
+            VStack(spacing: 0) {
+                ZStack {
+                    Rectangle()
+                        .fill(Color.secondary.opacity(0.22))
+                        .frame(height: 1)
+                    Rectangle()
+                        .fill(Color.orange)
+                        .frame(width: 3, height: 12)
+                }
+
+                Group {
+                    if isSingleWord {
+                        iosFixedReticleSingleWord(text, orpIndex: orpIdx)
+                            .font(.system(size: 36, weight: .semibold, design: .rounded))
+                    } else {
+                        iosRSVPFormattedText(text, orpIndex: orpIdx)
+                            .font(.system(size: 28, weight: .semibold, design: .rounded))
+                            .minimumScaleFactor(0.72)
+                            .lineLimit(1)
+                    }
+                }
+                .padding(.horizontal, 18)
+                .frame(maxWidth: .infinity, minHeight: 96)
+                .background(Color(.secondarySystemGroupedBackground))
+
+                ZStack {
+                    Rectangle()
+                        .fill(Color.secondary.opacity(0.22))
+                        .frame(height: 1)
+                    Rectangle()
+                        .fill(Color.orange)
+                        .frame(width: 3, height: 12)
+                }
+            }
+            .clipShape(RoundedRectangle(cornerRadius: 18))
+            .overlay(
+                RoundedRectangle(cornerRadius: 18)
+                    .strokeBorder(Color.secondary.opacity(0.2), lineWidth: 1)
+            )
+            .padding(.horizontal, 18)
+
+            if pacerEngine.isPaused {
+                Label("Paused · Tap anywhere to resume", systemImage: "pause.circle.fill")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.orange)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 6)
+                    .background(Color.orange.opacity(0.14), in: Capsule())
+            } else {
+                Text(isSingleWord ? "Lock gaze on the orange letter · Tap to pause · Swipe left to rewind" : "Tap to pause · Swipe left to rewind sentence")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
+                    .padding(.horizontal, 24)
+            }
+
+            Spacer()
+        }
+    }
+
+    private func iosFixedReticleSingleWord(_ text: String, orpIndex: Int) -> some View {
+        let chars = Array(text)
+        let safeIdx = chars.isEmpty ? 0 : min(max(0, orpIndex), chars.count - 1)
+        let prefix = chars.isEmpty ? "" : String(chars[..<safeIdx])
+        let focal = chars.isEmpty ? "" : String(chars[safeIdx])
+        let suffix = safeIdx + 1 < chars.count ? String(chars[(safeIdx + 1)...]) : ""
+
+        return HStack(spacing: 0) {
+            Text(prefix)
+                .foregroundStyle(.primary)
+                .frame(maxWidth: .infinity, alignment: .trailing)
+                .lineLimit(1)
+            Text(focal)
+                .foregroundStyle(.orange)
+                .bold()
+            Text(suffix)
+                .foregroundStyle(.primary)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .lineLimit(1)
+        }
+    }
+
+    private func iosRSVPFormattedText(_ text: String, orpIndex: Int) -> Text {
+        guard !text.isEmpty else { return Text("") }
+        let chars = Array(text)
+        let safeIdx = min(max(0, orpIndex), chars.count - 1)
+        let prefix = String(chars[..<safeIdx])
+        let focal = String(chars[safeIdx])
+        let suffix = safeIdx + 1 < chars.count ? String(chars[(safeIdx + 1)...]) : ""
+        return Text(prefix).foregroundColor(.primary)
+            + Text(focal).foregroundColor(.orange).bold()
+            + Text(suffix).foregroundColor(.primary)
     }
 }

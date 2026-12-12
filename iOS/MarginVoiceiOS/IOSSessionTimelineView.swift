@@ -1,3 +1,4 @@
+import MarginVoiceUI
 import MarginVoiceCore
 import SwiftUI
 import UIKit
@@ -8,12 +9,12 @@ struct IOSSessionTimelineView: View {
     var body: some View {
         Group {
             if let detail = appState.activeDetail {
-                let accent = iosCategoryAccent(detail.framework.category)
+                let accent = MVTheme.accent
                 ScrollViewReader { proxy in
                     ScrollView {
                         VStack(alignment: .leading, spacing: 0) {
-                            sessionSummaryBanner(detail: detail, accent: accent)
-                                .padding(.bottom, 16)
+                            sessionSummaryHeader(detail: detail, accent: accent)
+                                .padding(.bottom, 22)
 
                             ForEach(Array(detail.framework.steps.enumerated()), id: \.element.id) { index, step in
                                 let isActive = index == detail.session.currentStepIndex
@@ -42,10 +43,13 @@ struct IOSSessionTimelineView: View {
                                 .id(step.id)
                             }
                         }
-                        .padding(.horizontal, 16)
-                        .padding(.top, 12)
-                        .padding(.bottom, appState.isEditingTake ? 24 : 136)
+                        .padding(.horizontal, 18)
+                        .padding(.top, 8)
+                        .padding(.bottom, 24)
+                        .frame(maxWidth: 790)
+                        .frame(maxWidth: .infinity)
                     }
+                    .background(MVTheme.paperBackground.ignoresSafeArea())
                     .scrollDismissesKeyboard(.interactively)
                     .onChange(of: detail.session.currentStepIndex) { _, newIdx in
                         if detail.framework.steps.indices.contains(newIdx) {
@@ -89,82 +93,75 @@ struct IOSSessionTimelineView: View {
             } else {
                 ContentUnavailableView(
                     "No Active Session",
-                    systemImage: "point.3.connected.trianglepath.dotted",
-                    description: Text("Pick a framework in the Frameworks tab to start speaking step by step.")
+                    systemImage: "wind",
+                    description: Text("Pick a framework in Decompress to work through it step by step.")
                 )
             }
         }
     }
 
-    private func sessionSummaryBanner(detail: SessionDetail, accent: Color) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack {
-                Text(detail.framework.category.displayName)
-                    .font(.caption2.weight(.bold))
-                    .foregroundStyle(accent)
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 3)
-                    .background(accent.opacity(0.14), in: Capsule())
+    private func sessionSummaryHeader(detail: SessionDetail, accent: Color) -> some View {
+        let style = detail.framework.category.checkInStyle
+        let catColor = iosCategoryAccent(detail.framework.category)
+        return VStack(alignment: .leading, spacing: 8) {
+            let generatedTitle = detail.session.title.hasPrefix(detail.framework.name + " · ")
+            Text(generatedTitle ? detail.framework.name : detail.session.title)
+                .font(.title2.weight(.semibold))
+                .fontDesign(.serif)
+                .foregroundStyle(.primary)
+                .fixedSize(horizontal: false, vertical: true)
 
-                let style = detail.framework.category.checkInStyle
+            HStack(spacing: 6) {
+                Circle()
+                    .fill(catColor)
+                    .frame(width: 6, height: 6)
+
+                Text(generatedTitle ? detail.framework.category.displayName : detail.framework.name)
+                    .font(.caption.weight(.medium))
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+
+                Text("·")
+                    .font(.caption)
+                    .foregroundStyle(.tertiary)
+
+                Text(detail.session.createdAt.formatted(.dateTime.day().month(.abbreviated)))
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+
+                Spacer(minLength: 6)
+
                 if let pre = detail.session.intensityPre, let post = detail.session.intensityPost {
-                    let improved = style.isPositiveShift(pre: pre, post: post)
-                    Text("Shift: \(pre) → \(post)")
-                        .font(.caption2.monospacedDigit().weight(.bold))
-                        .foregroundStyle(improved ? .teal : .orange)
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 3)
-                        .background((improved ? Color.teal : Color.orange).opacity(0.14), in: Capsule())
+                    Text("\(pre) → \(post)")
+                        .font(.caption.monospacedDigit())
+                        .foregroundStyle(.secondary)
                 } else {
                     Menu {
                         ForEach(1...10, id: \.self) { level in
-                            Button("Start \(style.metricName): \(level)/10") {
+                            Button("\(style.metricName): \(level)/10") {
                                 appState.updatePreIntensity(level)
                             }
                         }
                     } label: {
-                        Text(detail.session.intensityPre.map { "Start: \($0)/10" } ?? "+ \(style.metricName)")
-                            .font(.caption.monospacedDigit().weight(.medium))
-                            .foregroundStyle(.secondary)
-                            .padding(.horizontal, 10)
-                            .frame(minHeight: 44)
-                            .background(Color.secondary.opacity(0.14), in: Capsule())
-                            .contentShape(Rectangle())
+                        Text(detail.session.intensityPre.map { "Start: \($0)/10" } ?? "+ Check-in")
+                            .font(.caption)
+                            .foregroundStyle(accent)
                     }
-                }
-
-                Spacer()
-
-                if detail.session.isCompleted {
-                    Button {
-                        appState.reopenActiveSession()
-                    } label: {
-                        Text("Reopen")
-                            .font(.subheadline.weight(.semibold))
-                            .padding(.horizontal, 10)
-                            .frame(minHeight: 44)
-                            .contentShape(Rectangle())
-                    }
-                } else {
-                    Button {
-                        appState.isCompletionCheckInPresented = true
-                    } label: {
-                        Text("Finish")
-                            .font(.subheadline.weight(.semibold))
-                            .padding(.horizontal, 14)
-                            .frame(minHeight: 44)
-                            .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.bordered)
                 }
             }
 
-            Text(detail.framework.purpose)
-                .font(.caption)
-                .foregroundStyle(.secondary)
+            HStack(spacing: 10) {
+                let current = detail.session.currentStepIndex + 1
+                Text(detail.session.isCompleted ? "Completed" : "Step \(current) of \(detail.framework.steps.count)")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(Studio.accent)
+                ProgressView(value: Double(detail.session.isCompleted ? detail.framework.steps.count : current),
+                             total: Double(detail.framework.steps.count))
+                    .accessibilityHidden(true)
+            }
+            .padding(.top, 5)
         }
-        .padding(12)
-        .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 12))
+        .padding(.bottom, 4)
     }
 }
 
@@ -181,54 +178,62 @@ private struct IOSTimelineStepRow: View {
     let onToggleExpand: () -> Void
 
     var body: some View {
-        HStack(alignment: .top, spacing: 12) {
+        HStack(alignment: .top, spacing: 14) {
             VStack(spacing: 0) {
                 nodeCircle
                 if !isLast {
                     Rectangle()
-                        .fill(isCompleted ? accent.opacity(0.45) : Color.secondary.opacity(0.22))
-                        .frame(width: 2)
+                        .fill(isCompleted ? accent.opacity(0.35) : MVTheme.hairlineBorder)
+                        .frame(width: 1.5)
                         .frame(maxHeight: .infinity)
                         .padding(.vertical, 4)
                 }
             }
-            .frame(width: 28)
+            .frame(width: 24)
 
-            VStack(alignment: .leading, spacing: 10) {
-                HStack(spacing: 6) {
+            stepContent
+                .padding(.bottom, isLast ? 0 : 18)
+        }
+    }
+
+    @ViewBuilder
+    private var stepContent: some View {
+        if isActive {
+            VStack(alignment: .leading, spacing: 12) {
+                Text(step.title)
+                    .font(.headline.weight(.medium))
+                    .fontDesign(.serif)
+                    .foregroundStyle(.primary)
+
+                if isExpanded {
+                    expandedBody
+                }
+            }
+            .padding(16)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .mvEditorialCard(cornerRadius: 16, highlighted: true)
+        } else {
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(alignment: .firstTextBaseline) {
                     Text(step.title)
-                        .font(.headline)
-                        .foregroundStyle(isActive || isCompleted ? .primary : .secondary)
-
-                    Text(step.roleBadge)
-                        .font(.caption2.weight(.semibold))
-                        .foregroundStyle(isActive ? accent : .secondary)
-                        .padding(.horizontal, 7)
-                        .padding(.vertical, 2)
-                        .background((isActive ? accent : Color.secondary).opacity(0.14), in: Capsule())
+                        .font(.subheadline.weight(.medium))
+                        .foregroundStyle(isCompleted ? .primary : .secondary)
 
                     Spacer()
 
-                    if !isActive {
-                        Button {
-                            if isExpanded {
-                                onToggleExpand()
-                            } else {
-                                onActivate()
-                            }
-                        } label: {
-                            Text(isExpanded ? "Collapse" : "Focus")
-                                .font(.caption.weight(.semibold))
-                                .padding(.horizontal, 12)
-                                .frame(minWidth: 44, minHeight: 44)
-                                .contentShape(Rectangle())
-                        }
-                        .buttonStyle(.bordered)
+                    if !takes.isEmpty {
+                        Image(systemName: isExpanded ? "chevron.up" : "chevron.down")
+                            .font(.caption2)
+                            .foregroundStyle(.tertiary)
                     }
                 }
                 .contentShape(Rectangle())
                 .onTapGesture {
-                    if !isActive { onToggleExpand() }
+                    if takes.isEmpty {
+                        onActivate()
+                    } else {
+                        onToggleExpand()
+                    }
                 }
 
                 if isExpanded {
@@ -236,22 +241,16 @@ private struct IOSTimelineStepRow: View {
                 } else if !takes.isEmpty {
                     Text(takes.map(\.editedTranscript).joined(separator: " "))
                         .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                        .lineLimit(2)
+                        .fontDesign(.serif)
+                        .lineSpacing(3)
+                        .foregroundStyle(Studio.secondary)
+                        .lineLimit(3)
                         .onTapGesture(perform: onToggleExpand)
                 }
             }
-            .padding(14)
+            .padding(.top, 2)
+            .padding(.bottom, 6)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(
-                RoundedRectangle(cornerRadius: 14)
-                    .fill(isActive ? accent.opacity(0.08) : Color(.secondarySystemBackground))
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: 14)
-                    .strokeBorder(isActive ? accent.opacity(0.55) : Color.clear, lineWidth: 1.3)
-            )
-            .padding(.bottom, isLast ? 0 : 14)
         }
     }
 
@@ -274,7 +273,7 @@ private struct IOSTimelineStepRow: View {
         } else if isCompleted {
             ZStack {
                 Circle()
-                    .fill(accent)
+                    .fill(Studio.evergreen)
                     .frame(width: 24, height: 24)
                 Image(systemName: "checkmark")
                     .font(.system(size: 11, weight: .bold))
@@ -389,13 +388,12 @@ private struct IOSTimelineStepRow: View {
         Button {
             appState.startComposingTextNote(forStep: step)
         } label: {
-            Label("Write Text Note", systemImage: "square.and.pencil")
+            Label("Write a note", systemImage: "square.and.pencil")
                 .font(.subheadline.weight(.medium))
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 4)
+                .foregroundStyle(accent)
+                .padding(.top, 4)
         }
-        .buttonStyle(.bordered)
-        .tint(accent)
+        .buttonStyle(.plain)
     }
 
     private var promptsAndCueSection: some View {
@@ -405,37 +403,32 @@ private struct IOSTimelineStepRow: View {
                 Button {
                     appState.toggleQuestionSelection(question, forStepId: step.id)
                 } label: {
-                    HStack(alignment: .top, spacing: 8) {
+                    HStack(alignment: .top, spacing: 10) {
                         Image(systemName: isSelected ? "largecircle.fill.circle" : "circle")
                             .font(.caption)
                             .foregroundStyle(isSelected ? accent : .secondary)
-                            .padding(.top, 2)
+                            .padding(.top, 3)
                         Text(question)
                             .font(.subheadline)
                             .foregroundStyle(.primary)
+                            .lineSpacing(2)
                             .multilineTextAlignment(.leading)
                         Spacer()
                     }
-                    .padding(10)
+                    .padding(12)
                     .background(
-                        RoundedRectangle(cornerRadius: 10)
-                            .fill(isSelected ? accent.opacity(0.14) : Color(.tertiarySystemBackground))
+                        RoundedRectangle(cornerRadius: 10, style: .continuous)
+                            .fill(isSelected ? accent.opacity(0.10) : MVTheme.subtleSurface.opacity(0.75))
                     )
                 }
                 .buttonStyle(.plain)
             }
 
-            HStack(spacing: 8) {
-                Image(systemName: "quote.bubble.fill")
-                    .font(.caption)
-                    .foregroundStyle(accent)
-                Text(step.articulationCue)
-                    .font(.caption.italic())
-                    .foregroundStyle(.secondary)
-            }
-            .padding(10)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(accent.opacity(0.09), in: RoundedRectangle(cornerRadius: 10))
+            Text(step.articulationCue)
+                .font(.caption.italic())
+                .foregroundStyle(.secondary)
+                .padding(.top, 4)
+                .padding(.horizontal, 2)
         }
     }
 }
@@ -639,6 +632,7 @@ private struct IOSTakeCard: View {
                 } else {
                     Text(take.editedTranscript)
                         .font(.body)
+                        .fontDesign(.serif)
                         .lineSpacing(4)
                         .foregroundStyle(.primary)
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -654,20 +648,20 @@ private struct IOSTakeCard: View {
         }
         .padding(.vertical, 13)
         .padding(.trailing, 13)
-        .padding(.leading, isEditing ? 13 : 19)
-        .background(Color(.systemBackground), in: RoundedRectangle(cornerRadius: 12))
+        .padding(.leading, isEditing ? 13 : 18)
+        .background(MVTheme.cardSurface, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
         .overlay(alignment: .leading) {
             if !isEditing {
                 RoundedRectangle(cornerRadius: 2)
-                    .fill(accent)
-                    .frame(width: 3.5)
-                    .padding(.vertical, 10)
+                    .fill(accent.opacity(0.65))
+                    .frame(width: 2.5)
+                    .padding(.vertical, 12)
                     .padding(.leading, 8)
             }
         }
         .overlay(
-            RoundedRectangle(cornerRadius: 12)
-                .strokeBorder(isEditing ? accent.opacity(0.55) : accent.opacity(0.22), lineWidth: 1)
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .strokeBorder(isEditing ? accent.opacity(0.55) : MVTheme.hairlineBorder, lineWidth: 0.8)
         )
         .onChange(of: activeEditingTakeId) { _, newId in
             if isEditing && newId != take.id {

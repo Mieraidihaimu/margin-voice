@@ -1,3 +1,4 @@
+import MarginVoiceUI
 import AppKit
 import MarginVoiceCore
 import SwiftUI
@@ -23,24 +24,25 @@ struct MarginVoiceApp: App {
             MainContentView(appState: appState)
                 .frame(minWidth: 980, minHeight: 640)
         }
+        .defaultSize(width: 1240, height: 820)
         .commands {
             CommandGroup(after: .newItem) {
-                Button("Choose Framework...") {
+                Button("Decompress Frameworks") {
                     appState.destination = .frameworks
                 }
                 .keyboardShortcut("n", modifiers: .command)
 
-                Button("Writing Practice") {
+                Button("Articulate") {
                     appState.destination = .writing
                 }
                 .keyboardShortcut("w", modifiers: [.command, .shift])
 
-                Button("Reading Speed") {
+                Button("Read") {
                     appState.destination = .reading
                 }
                 .keyboardShortcut("g", modifiers: [.command, .shift])
 
-                Button("Longitudinal Timeline") {
+                Button("Journal") {
                     appState.destination = .history
                 }
                 .keyboardShortcut("t", modifiers: [.command, .shift])
@@ -108,27 +110,30 @@ struct MainContentView: View {
                 }
             }
         }
+        .tint(Studio.accent)
         .toolbar {
             ToolbarItemGroup(placement: .primaryAction) {
-                Button {
-                    appState.toggleRecording()
-                } label: {
-                    Label(
-                        appState.isRecording ? "Stop Speaking" : "Push-to-Talk",
-                        systemImage: appState.isRecording ? "stop.circle.fill" : "mic.circle.fill"
-                    )
-                    .foregroundStyle(appState.isRecording ? Color.red : Color.primary)
-                }
-                .help("Toggle voice capture on active step (or hold Option–Space / Control–Shift–Space globally)")
-                .disabled(appState.isTranscribing || appState.activeDetail == nil)
+                if case .session = appState.destination {
+                    Button {
+                        appState.toggleRecording()
+                    } label: {
+                        Label(
+                            appState.isRecording ? "Stop Dictating" : "Dictate",
+                            systemImage: appState.isRecording ? "stop.circle.fill" : "mic.circle"
+                        )
+                        .foregroundStyle(appState.isRecording ? Color.red : Color.primary)
+                    }
+                    .help("Optional voice dictation on active step (or hold Option–Space / Control–Shift–Space)")
+                    .disabled(appState.isTranscribing || appState.activeDetail == nil)
 
-                Button {
-                    appState.exportActiveSessionMarkdown()
-                } label: {
-                    Label("Export", systemImage: "square.and.arrow.up")
+                    Button {
+                        appState.exportActiveSessionMarkdown()
+                    } label: {
+                        Label("Export", systemImage: "square.and.arrow.up")
+                    }
+                    .help("Export session timeline to Markdown")
+                    .disabled(appState.activeDetail == nil)
                 }
-                .help("Export session timeline to Markdown")
-                .disabled(appState.activeDetail == nil)
             }
         }
         .alert(
@@ -146,6 +151,15 @@ struct MainContentView: View {
         }
     }
 
+    private func sidebarLabel(_ title: String, _ icon: String, _ destination: MacNavigationDestination) -> some View {
+        Label {
+            Text(title)
+        } icon: {
+            Image(systemName: icon)
+                .foregroundStyle(appState.destination == destination ? Color.white : Studio.accent)
+        }
+    }
+
     private var sidebar: some View {
         List(selection: Binding<MacNavigationDestination?>(
             get: { appState.destination },
@@ -158,11 +172,11 @@ struct MainContentView: View {
                 }
             }
         )) {
-            Section("Workspace") {
-                Label("Frameworks", systemImage: "square.grid.2x2")
+            Section("Practice") {
+                sidebarLabel("Decompress", "wind", .frameworks)
                     .tag(MacNavigationDestination.frameworks)
                 HStack {
-                    Label("Writing Practice", systemImage: "text.quote")
+                    sidebarLabel("Articulate", "text.alignleft", .writing)
                     Spacer()
                     if appState.writingState.overview.dueCount > 0 {
                         Text("\(appState.writingState.overview.dueCount)")
@@ -174,18 +188,20 @@ struct MainContentView: View {
                     }
                 }
                 .tag(MacNavigationDestination.writing)
-                Label("Reading Speed", systemImage: "gauge.with.dots.needle.67percent")
+                sidebarLabel("Read", "book", .reading)
                     .tag(MacNavigationDestination.reading)
-                Label("History & Shifts", systemImage: "chart.xyaxis.line")
+                sidebarLabel("Journal", "text.book.closed", .history)
                     .tag(MacNavigationDestination.history)
             }
 
-            Section("Recent Sessions") {
+            .listRowInsets(EdgeInsets(top: 7, leading: 8, bottom: 7, trailing: 8))
+
+            Section("Recent reflections") {
                 ForEach(appState.timelineSummaries) { summary in
                     HStack {
                         VStack(alignment: .leading, spacing: 2) {
                             Text(summary.session.title)
-                                .font(.subheadline.weight(.medium))
+                                .font(.body.weight(.medium))
                                 .lineLimit(1)
                             HStack(spacing: 6) {
                                 Text(summary.session.frameworkName)
@@ -202,6 +218,7 @@ struct MainContentView: View {
                         }
                         Spacer()
                     }
+                    .padding(.vertical, 5)
                     .tag(MacNavigationDestination.session(summary.session.id))
                     .contextMenu {
                         Button("Delete Session", role: .destructive) {
@@ -209,21 +226,6 @@ struct MainContentView: View {
                         }
                     }
                 }
-            }
-
-            Section("On-Device Voice") {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("Hold Option–Space")
-                        .font(.caption.weight(.semibold))
-                    Text("or Control–Shift–Space")
-                        .font(.caption2)
-                        .foregroundStyle(.secondary)
-                    Text(appState.whisperState.statusText)
-                        .font(.caption2)
-                        .foregroundStyle(.secondary)
-                        .padding(.top, 2)
-                }
-                .padding(.vertical, 2)
             }
         }
         .navigationSplitViewColumnWidth(min: 220, ideal: 250, max: 300)
@@ -260,6 +262,10 @@ struct SettingsView: View {
                     appState.preloadWhisperModel()
                 }
             }
+
+            Text("Optional voice shortcut: hold Option–Space or Control–Shift–Space while in a reflection step.")
+                .font(.caption)
+                .foregroundStyle(.secondary)
         }
         .padding(20)
         .frame(width: 460)

@@ -1,4 +1,3 @@
-import AppKit
 import AVFoundation
 import Foundation
 import MarginVoiceCore
@@ -51,6 +50,7 @@ public final class AppState: NSObject, ObservableObject, AVAudioPlayerDelegate {
     @Published public var composingTextStepId: String?
     @Published public var historyCategoryFilter: FrameworkCategory?
     @Published public var historyHighReliefOnly: Bool = false
+    @Published public var journalFilter: JournalEntryFilter = .all
     @Published public var frameworkSearchText: String = ""
     @Published public var frameworkFilter: FrameworkPickerFilter = .all
     @Published public var pinnedFrameworkIds: [String] = PinnedFrameworkStore.loadPinnedIds()
@@ -140,6 +140,26 @@ public final class AppState: NSObject, ObservableObject, AVAudioPlayerDelegate {
         }
     }
 
+    public var journalEntries: [JournalEntry] {
+        JournalFeed.build(
+            sessions: timelineSummaries,
+            writingAttempts: writingState.overview.recentAttempts,
+            readingAttempts: readingState.overview.recentAttempts,
+            readingPassages: readingState.allPassages,
+            filter: journalFilter,
+            decompressCategory: (journalFilter == .all || journalFilter == .decompress) ? historyCategoryFilter : nil,
+            highShiftOnly: (journalFilter == .all || journalFilter == .decompress) ? historyHighReliefOnly : false
+        )
+    }
+
+    public var journalInsights: JournalInsightsSummary {
+        JournalFeed.summarize(
+            sessions: filteredTimelineSummaries,
+            writingAttempts: writingState.overview.recentAttempts,
+            readingAttempts: readingState.overview.recentAttempts
+        )
+    }
+
     public override init() {
         do {
             let dbURL = try DatabaseManager.defaultDatabaseURL()
@@ -159,9 +179,6 @@ public final class AppState: NSObject, ObservableObject, AVAudioPlayerDelegate {
             }
         }
         refreshHistory()
-        if let latest = timelineSummaries.first {
-            openSession(id: latest.session.id)
-        }
         applyLaunchArguments()
     }
 
@@ -169,9 +186,10 @@ public final class AppState: NSObject, ObservableObject, AVAudioPlayerDelegate {
         let args = ProcessInfo.processInfo.arguments
         if let idx = args.firstIndex(of: "--launch-view"), args.indices.contains(idx + 1) {
             switch args[idx + 1] {
-            case "frameworks": destination = .frameworks
-            case "writing": destination = .writing
-            case "history": destination = .history
+            case "frameworks", "decompress", "reflect": destination = .frameworks
+            case "writing", "articulate", "practice": destination = .writing
+            case "reading", "read": destination = .reading
+            case "history", "journal": destination = .history
             case "session":
                 if let first = timelineSummaries.first {
                     openSession(id: first.session.id)

@@ -143,7 +143,7 @@ public enum WritingInputMode: String, Codable, CaseIterable, Sendable {
     public var displayName: String {
         switch self {
         case .voice: return "Voice"
-        case .text: return "Quick Text"
+        case .text: return "Write"
         }
     }
 }

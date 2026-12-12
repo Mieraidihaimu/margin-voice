@@ -1,3 +1,4 @@
+import MarginVoiceUI
 import AppKit
 import Charts
 import MarginVoiceCore
@@ -19,9 +20,9 @@ struct WritingPracticeView: View {
                 overviewView
             }
         }
-        .background(Color(nsColor: .textBackgroundColor))
+        .background(Studio.paper)
         .alert(
-            "Writing Practice",
+            "Articulate",
             isPresented: Binding(
                 get: { practiceState.errorMessage != nil },
                 set: { if !$0 { practiceState.errorMessage = nil } }
@@ -54,11 +55,14 @@ struct WritingPracticeView: View {
                     statusBanner(status)
                 }
 
-                if let upNext = practiceState.overview.upNext {
+                if practiceState.searchText.isEmpty, practiceState.selectedPillarFilter == nil,
+                   let upNext = practiceState.overview.upNext {
                     upNextHeroCard(upNext)
                 }
 
-                statsAndTrendSection
+                if practiceState.overview.totalAttempts > 0 && practiceState.searchText.isEmpty {
+                    statsAndTrendSection
+                }
 
                 pillarFilterBar
 
@@ -74,19 +78,13 @@ struct WritingPracticeView: View {
         }
         .searchable(
             text: $practiceState.searchText,
-            prompt: "Search writing frameworks (e.g. BLUF, SCQA, story, trade-off)..."
+            prompt: "Search drills"
         )
     }
 
     private var headerSection: some View {
         HStack(alignment: .top) {
-            VStack(alignment: .leading, spacing: 6) {
-                Text("Small Bite Writing Practice")
-                    .font(.largeTitle.bold())
-                Text("2-minute voice or quick-text drills: Contrast Model → 60s Constrained Drill → Binary Rubric Self-Audit.")
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-            }
+            StudioHeading("Articulate", "Study a model, try a short drill and review your response.")
             Spacer()
             Toggle("Keep drill audio", isOn: $practiceState.keepPracticeAudio)
                 .toggleStyle(.switch)
@@ -117,70 +115,10 @@ struct WritingPracticeView: View {
     }
 
     private func upNextHeroCard(_ item: WritingUpNextItem) -> some View {
-        let accent = pillarAccent(item.bite.pillar)
-        return VStack(alignment: .leading, spacing: 14) {
-            HStack(alignment: .center, spacing: 10) {
-                Label(item.reason.badgeText, systemImage: "bolt.fill")
-                    .font(.caption.weight(.semibold))
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 4)
-                    .background(accent.opacity(0.16), in: Capsule())
-                    .foregroundStyle(accent)
-
-                Text(item.bite.pillar.displayName)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-
-                Spacer()
-
-                Text("\(item.recommendedDrill.targetSeconds)s voice · \(item.recommendedDrill.minSentences)–\(item.recommendedDrill.maxSentences) sentences")
-                    .font(.caption.monospacedDigit())
-                    .foregroundStyle(.secondary)
-            }
-
-            HStack(alignment: .center, spacing: 18) {
-                Image(systemName: item.bite.iconName)
-                    .font(.title2.weight(.semibold))
-                    .foregroundStyle(accent)
-                    .frame(width: 48, height: 48)
-                    .background(accent.opacity(0.14), in: RoundedRectangle(cornerRadius: 12))
-
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(item.bite.title)
-                        .font(.title2.bold())
-                    Text(item.bite.mentalModel)
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                    Text("Drill: \(item.recommendedDrill.title) — \(item.recommendedDrill.audience)")
-                        .font(.caption.weight(.medium))
-                        .foregroundStyle(.primary.opacity(0.85))
-                        .padding(.top, 2)
-                }
-
-                Spacer(minLength: 12)
-
-                Button {
-                    textDrillStartedAt = Date()
-                    practiceState.startBite(item.bite, drill: item.recommendedDrill)
-                } label: {
-                    Label("Start 2-Min Bite", systemImage: "play.fill")
-                        .font(.headline)
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 6)
-                }
-                .buttonStyle(.borderedProminent)
-                .tint(accent)
-            }
+        FeaturedDrill(item) {
+            textDrillStartedAt = Date()
+            practiceState.startBite(item.bite, drill: item.recommendedDrill)
         }
-        .padding(20)
-        .background(
-            RoundedRectangle(cornerRadius: 16)
-                .fill(accent.opacity(0.06))
-                .overlay(
-                    RoundedRectangle(cornerRadius: 16)
-                        .strokeBorder(accent.opacity(0.25), lineWidth: 1)
-                )
-        )
     }
 
     private var statsAndTrendSection: some View {
@@ -240,7 +178,7 @@ struct WritingPracticeView: View {
                 }
                 .padding(14)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 12))
+                .background(Studio.surface, in: RoundedRectangle(cornerRadius: 12))
             }
         }
     }
@@ -259,7 +197,7 @@ struct WritingPracticeView: View {
         }
         .padding(14)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 12))
+        .background(Studio.surface, in: RoundedRectangle(cornerRadius: 12))
     }
 
     private var pillarFilterBar: some View {
@@ -282,15 +220,7 @@ struct WritingPracticeView: View {
 
     private func pillarChip(title: String, isSelected: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Text(title)
-                .font(.subheadline.weight(isSelected ? .semibold : .regular))
-                .padding(.horizontal, 12)
-                .padding(.vertical, 6)
-                .background(
-                    isSelected ? Color.accentColor : Color(nsColor: .controlBackgroundColor),
-                    in: Capsule()
-                )
-                .foregroundStyle(isSelected ? .white : .primary)
+            Text(title).studioFilter(selected: isSelected)
         }
         .buttonStyle(.plain)
     }
@@ -349,7 +279,7 @@ struct WritingPracticeView: View {
 
                 VStack(alignment: .leading, spacing: 2) {
                     Text(bite.title)
-                        .font(.headline)
+                        .font(.system(.title3, design: .serif, weight: .semibold))
                     Text("\(bite.drills.count) drills · \(bite.rubricCriteria.count) rubric checks")
                         .font(.caption2)
                         .foregroundStyle(.secondary)
@@ -403,7 +333,7 @@ struct WritingPracticeView: View {
             }
         }
         .padding(16)
-        .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 14))
+        .background(Studio.surface, in: RoundedRectangle(cornerRadius: 14))
         .overlay(
             RoundedRectangle(cornerRadius: 14)
                 .strokeBorder(isDue ? Color.orange.opacity(0.35) : Color.primary.opacity(0.06), lineWidth: 1)
@@ -756,16 +686,16 @@ struct WritingPracticeView: View {
         VStack(alignment: .leading, spacing: 18) {
             Text("Step 1 · Internalize the Structure")
                 .font(.title3.bold())
-            Text("Scan the Before → After example on the left, review the drill scenario, then deliver your take under a \(active.drill.targetSeconds)-second cap.")
+            Text("Scan the Before → After example on the left, review the drill scenario, then draft your response cleanly (or speak it under a \(active.drill.targetSeconds)-second cap).")
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
 
             HStack(spacing: 12) {
                 Button {
                     textDrillStartedAt = Date()
-                    practiceState.advanceToDrill(inputMode: .voice)
+                    practiceState.advanceToDrill(inputMode: .text)
                 } label: {
-                    Label("Start Voice Drill (⌘↩)", systemImage: "mic.fill")
+                    Label("Start Writing Drill (⌘↩)", systemImage: "square.and.pencil")
                         .font(.headline)
                         .padding(.horizontal, 8)
                         .padding(.vertical, 6)
@@ -775,9 +705,9 @@ struct WritingPracticeView: View {
 
                 Button {
                     textDrillStartedAt = Date()
-                    practiceState.advanceToDrill(inputMode: .text)
+                    practiceState.advanceToDrill(inputMode: .voice)
                 } label: {
-                    Label("Type Instead", systemImage: "keyboard")
+                    Label("Speak Instead", systemImage: "mic.fill")
                         .font(.subheadline.weight(.medium))
                         .padding(.horizontal, 6)
                         .padding(.vertical, 6)
@@ -803,8 +733,8 @@ struct WritingPracticeView: View {
                         }
                     }
                 )) {
+                    Text("Write").tag(WritingInputMode.text)
                     Text("Voice").tag(WritingInputMode.voice)
-                    Text("Quick Text").tag(WritingInputMode.text)
                 }
                 .pickerStyle(.segmented)
                 .frame(width: 190)
@@ -1191,7 +1121,7 @@ struct WritingPracticeView: View {
     }
 }
 
-private struct MacWritingAttemptDetailSheet: View {
+struct MacWritingAttemptDetailSheet: View {
     let attempt: WritingAttempt
     @ObservedObject var practiceState: WritingPracticeState
     let onCopyMarkdown: () -> Void

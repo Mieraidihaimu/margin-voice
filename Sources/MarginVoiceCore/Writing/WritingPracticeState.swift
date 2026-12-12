@@ -34,7 +34,7 @@ public struct WritingActiveBite: Sendable {
         bite: WritingBite,
         drill: WritingDrill,
         stage: WritingBiteStage = .learn,
-        inputMode: WritingInputMode = .voice,
+        inputMode: WritingInputMode = .text,
         showStarterCue: Bool = true,
         showExampleInDrill: Bool = false,
         draftText: String = "",
@@ -159,7 +159,7 @@ public final class WritingPracticeState: NSObject, ObservableObject, AVAudioPlay
         _ bite: WritingBite,
         drill: WritingDrill? = nil,
         startAt stage: WritingBiteStage = .learn,
-        inputMode: WritingInputMode = .voice
+        inputMode: WritingInputMode = .text
     ) {
         cancelActiveRecordingIfNeeded()
         stopPlayback()

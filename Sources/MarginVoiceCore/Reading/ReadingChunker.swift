@@ -295,23 +295,22 @@ public enum ReadingChunker {
         _ passage: ReadingPassage,
         targetWords: Int = 400
     ) -> [PassageChapter] {
+        let wholePassage = PassageChapter(
+            id: "\(passage.id)#part-1",
+            index: 0,
+            title: passage.title,
+            bodyMarkdown: passage.bodyMarkdown,
+            wordCount: passage.wordCount,
+            expectedConcepts: passage.expectedConcepts
+        )
+        guard passage.wordCount > targetWords + 120 else { return [wholePassage] }
+
         let parsed = DocumentParser.parseText(passage.bodyMarkdown, title: passage.title, sourceKind: .markdown)
         let nonEmptyBlocks = parsed.blocks.filter {
             !$0.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         }
 
-        guard passage.wordCount > targetWords + 120, nonEmptyBlocks.count > 1 else {
-            return [
-                PassageChapter(
-                    id: "\(passage.id)#part-1",
-                    index: 0,
-                    title: passage.title,
-                    bodyMarkdown: passage.bodyMarkdown,
-                    wordCount: passage.wordCount,
-                    expectedConcepts: passage.expectedConcepts
-                )
-            ]
-        }
+        guard nonEmptyBlocks.count > 1 else { return [wholePassage] }
 
         var chapters: [PassageChapter] = []
         var bufferBlocks: [ReaderBlock] = []
@@ -347,16 +346,7 @@ public enum ReadingChunker {
         }
         flushChapter()
 
-        return chapters.isEmpty ? [
-            PassageChapter(
-                id: "\(passage.id)#part-1",
-                index: 0,
-                title: passage.title,
-                bodyMarkdown: passage.bodyMarkdown,
-                wordCount: passage.wordCount,
-                expectedConcepts: passage.expectedConcepts
-            )
-        ] : chapters
+        return chapters
     }
 
     // MARK: - Private Helpers

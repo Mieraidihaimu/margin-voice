@@ -1,54 +1,64 @@
+import MarginVoiceUI
 import Charts
 import MarginVoiceCore
 import SwiftUI
 import UIKit
 
-private enum IOSPracticeSegment: String, CaseIterable {
-    case drills = "Drills"
-    case history = "History"
-}
-
 struct IOSWritingPracticeView: View {
     @ObservedObject var practiceState: WritingPracticeState
     let whisperState: WhisperPipelineState
 
-    @State private var segment: IOSPracticeSegment = .drills
+    @State private var isProgressPresented: Bool = false
     @State private var inspectedAttempt: WritingAttempt?
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 18) {
-                Picker("Section", selection: $segment) {
-                    ForEach(IOSPracticeSegment.allCases, id: \.self) { seg in
-                        Text(seg.rawValue).tag(seg)
-                    }
-                }
-                .pickerStyle(.segmented)
-
+            VStack(alignment: .leading, spacing: 16) {
                 if let status = practiceState.statusMessage {
                     statusPill(status)
                 }
 
-                if segment == .drills {
-                    drillsContent
-                } else {
-                    historyContent
-                }
+                drillsContent
             }
-            .padding(.horizontal, 16)
-            .padding(.top, 8)
-            .padding(.bottom, 24)
+            .padding(.horizontal, 18)
+            .padding(.top, 10)
+            .padding(.bottom, 32)
+            .frame(maxWidth: 820)
+            .frame(maxWidth: .infinity)
         }
+        .background(MVTheme.paperBackground.ignoresSafeArea())
         .searchable(
             text: $practiceState.searchText,
             placement: .navigationBarDrawer(displayMode: .automatic),
-            prompt: "Search writing frameworks..."
+            prompt: "Search drills"
         )
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                Button {
+                    isProgressPresented = true
+                } label: {
+                    Image(systemName: "chart.bar")
+                        .frame(minWidth: 36, minHeight: 36)
+                }
+                .accessibilityLabel("Articulation progress")
+            }
+        }
+        .sheet(isPresented: $isProgressPresented) {
+            IOSWritingProgressSheet(
+                practiceState: practiceState,
+                onSelectAttempt: { attempt in
+                    isProgressPresented = false
+                    inspectedAttempt = attempt
+                }
+            )
+            .presentationDetents([.medium, .large])
+            .presentationDragIndicator(.visible)
+        }
         .sheet(item: $inspectedAttempt) { attempt in
             IOSWritingAttemptSheet(attempt: attempt, practiceState: practiceState)
         }
         .alert(
-            "Writing Practice",
+            "Articulate",
             isPresented: Binding(
                 get: { practiceState.errorMessage != nil },
                 set: { if !$0 { practiceState.errorMessage = nil } }
@@ -62,26 +72,32 @@ struct IOSWritingPracticeView: View {
         }
     }
 
-    // MARK: - Drills Tab Content
+    // MARK: - Drills Content
+
+    private var isDefaultUnfiltered: Bool {
+        practiceState.searchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            && practiceState.selectedPillarFilter == nil
+    }
 
     @ViewBuilder
     private var drillsContent: some View {
-        masteryBar
-
-        if practiceState.searchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
-           practiceState.selectedPillarFilter == nil,
-           let upNext = practiceState.overview.upNext {
+        let upNext = isDefaultUnfiltered ? practiceState.overview.upNext : nil
+        if let upNext {
             upNextHeroCard(upNext)
         }
 
         pillarFilterBar
 
-        let bites = practiceState.filteredBites
+        let bites = practiceState.filteredBites.filter { bite in
+            guard let upNext else { return true }
+            return bite.id != upNext.bite.id
+        }
+
         if bites.isEmpty {
             ContentUnavailableView(
-                "No Matching Frameworks",
+                "No Matching Drills",
                 systemImage: "magnifyingglass",
-                description: Text("Try clearing your search or selecting All.")
+                description: Text("Try clearing your search or choosing All skills.")
             )
             .padding(.vertical, 28)
         } else {
@@ -89,13 +105,9 @@ struct IOSWritingPracticeView: View {
                 let pillarBites = bites.filter { $0.pillar == pillar }
                 if !pillarBites.isEmpty {
                     VStack(alignment: .leading, spacing: 10) {
-                        HStack(spacing: 6) {
-                            Image(systemName: pillar.systemImage)
-                                .foregroundStyle(iosPillarAccent(pillar))
-                            Text(pillar.displayName)
-                                .font(.headline)
-                        }
-                        .padding(.top, 4)
+                        Text(pillar.displayName)
+                            .font(.subheadline.weight(.medium))
+                            .foregroundStyle(Studio.secondary)
 
                         ForEach(pillarBites) { bite in
                             biteRowCard(bite)
@@ -106,130 +118,41 @@ struct IOSWritingPracticeView: View {
         }
     }
 
-    private var masteryBar: some View {
-        let ov = practiceState.overview
-        return HStack(spacing: 10) {
-            masteryPill(label: "Sharp", value: "\(ov.sharpCount)/\(ov.totalBites)", tint: .teal)
-            masteryPill(label: "Due", value: "\(ov.dueCount)", tint: ov.dueCount > 0 ? .orange : .secondary)
-            masteryPill(
-                label: "Avg Rubric",
-                value: ov.totalAttempts > 0 ? "\(Int((ov.averageRubricScore * 100).rounded()))%" : "—",
-                tint: .indigo
-            )
-        }
-    }
-
-    private func masteryPill(label: String, value: String, tint: Color) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(label)
-                .font(.caption2.weight(.semibold))
-                .foregroundStyle(.secondary)
-            Text(value)
-                .font(.headline.monospacedDigit())
-                .foregroundStyle(tint)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(12)
-        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 12))
-    }
-
     private func upNextHeroCard(_ item: WritingUpNextItem) -> some View {
-        let accent = iosPillarAccent(item.bite.pillar)
-        return VStack(alignment: .leading, spacing: 12) {
-            HStack {
-                Label(item.reason.badgeText, systemImage: "bolt.fill")
-                    .font(.caption.weight(.bold))
-                    .padding(.horizontal, 9)
-                    .padding(.vertical, 4)
-                    .background(accent.opacity(0.16), in: Capsule())
-                    .foregroundStyle(accent)
-
-                Spacer()
-
-                Text("\(item.recommendedDrill.targetSeconds)s bite")
-                    .font(.caption.monospacedDigit())
-                    .foregroundStyle(.secondary)
-            }
-
-            HStack(spacing: 12) {
-                Image(systemName: item.bite.iconName)
-                    .font(.title3.weight(.semibold))
-                    .foregroundStyle(accent)
-                    .frame(width: 42, height: 42)
-                    .background(accent.opacity(0.14), in: RoundedRectangle(cornerRadius: 10))
-
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(item.bite.title)
-                        .font(.title3.bold())
-                    Text(item.bite.mentalModel)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-            }
-
-            Text("Scenario: \(item.recommendedDrill.title)")
-                .font(.caption.weight(.medium))
-                .foregroundStyle(.primary.opacity(0.85))
-
-            Button {
-                UIImpactFeedbackGenerator(style: .medium).impactOccurred()
-                practiceState.startBite(item.bite, drill: item.recommendedDrill)
-            } label: {
-                Label("Start 2-Min Bite", systemImage: "play.fill")
-                    .font(.subheadline.weight(.semibold))
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 4)
-            }
-            .buttonStyle(.borderedProminent)
-            .tint(accent)
+        FeaturedDrill(item) {
+            UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+            practiceState.startBite(item.bite, drill: item.recommendedDrill)
         }
-        .padding(16)
-        .background(
-            RoundedRectangle(cornerRadius: 16)
-                .fill(accent.opacity(0.08))
-                .overlay(
-                    RoundedRectangle(cornerRadius: 16)
-                        .strokeBorder(accent.opacity(0.25), lineWidth: 1)
-                )
-        )
     }
 
     private var pillarFilterBar: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 8) {
-                filterChip(title: "All", isSelected: practiceState.selectedPillarFilter == nil) {
-                    practiceState.selectedPillarFilter = nil
-                }
-                ForEach(WritingPillar.allCases) { pillar in
-                    filterChip(
-                        title: pillar.displayName,
-                        isSelected: practiceState.selectedPillarFilter == pillar
-                    ) {
-                        practiceState.selectedPillarFilter = pillar
+        HStack {
+            Text("Drills")
+                .font(.headline)
+                .foregroundStyle(Studio.ink)
+            Spacer()
+            Menu {
+                Picker("Skill", selection: $practiceState.selectedPillarFilter) {
+                    Text("All skills").tag(nil as WritingPillar?)
+                    ForEach(WritingPillar.allCases) { pillar in
+                        Text(pillar.displayName).tag(Optional(pillar))
                     }
                 }
+                .pickerStyle(.inline)
+            } label: {
+                HStack(spacing: 6) {
+                    Text(practiceState.selectedPillarFilter?.displayName ?? "All skills")
+                        .multilineTextAlignment(.trailing)
+                    Image(systemName: "chevron.down")
+                        .font(.caption.bold())
+                }
+                .font(.subheadline.weight(.medium))
+                .frame(minHeight: 44)
             }
         }
     }
 
-    private func filterChip(title: String, isSelected: Bool, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Text(title)
-                .font(.caption.weight(isSelected ? .semibold : .regular))
-                .padding(.horizontal, 12)
-                .padding(.vertical, 7)
-                .background(
-                    isSelected ? Color.accentColor : Color(.secondarySystemGroupedBackground),
-                    in: Capsule()
-                )
-                .foregroundStyle(isSelected ? .white : .primary)
-        }
-        .buttonStyle(.plain)
-    }
-
     private func biteRowCard(_ bite: WritingBite) -> some View {
-        let accent = iosPillarAccent(bite.pillar)
         let mastery = practiceState.overview.masteryByBiteId[bite.id]
         let isDue = mastery?.isDue() ?? false
 
@@ -239,144 +162,47 @@ struct IOSWritingPracticeView: View {
         } label: {
             HStack(alignment: .top, spacing: 12) {
                 Image(systemName: bite.iconName)
-                    .font(.headline)
-                    .foregroundStyle(accent)
-                    .frame(width: 34, height: 34)
-                    .background(accent.opacity(0.14), in: RoundedRectangle(cornerRadius: 9))
+                    .font(.subheadline)
+                    .foregroundStyle(Studio.accent)
+                    .frame(width: 38, height: 38)
+                    .background(Studio.muted, in: Circle())
 
                 VStack(alignment: .leading, spacing: 4) {
-                    HStack {
+                    HStack(alignment: .firstTextBaseline) {
                         Text(bite.title)
-                            .font(.subheadline.weight(.semibold))
+                            .font(.headline.weight(.medium))
+                            .fontDesign(.serif)
                             .foregroundStyle(.primary)
                         Spacer()
                         if isDue {
                             Text("Due")
-                                .font(.caption2.weight(.bold))
-                                .padding(.horizontal, 7)
-                                .padding(.vertical, 2)
-                                .background(Color.orange.opacity(0.18), in: Capsule())
-                                .foregroundStyle(.orange)
-                        } else {
-                            Text(mastery?.tierLabel ?? "New")
                                 .font(.caption2.weight(.semibold))
-                                .padding(.horizontal, 7)
-                                .padding(.vertical, 2)
-                                .background(Color.secondary.opacity(0.14), in: Capsule())
-                                .foregroundStyle(mastery?.isSharp == true ? .teal : .secondary)
+                                .foregroundStyle(MVTheme.warmAmber)
+                        } else if let mastery, mastery.attemptsCount > 0 {
+                            Text("\(mastery.attemptsCount)×")
+                                .font(.caption2.monospacedDigit())
+                                .foregroundStyle(.tertiary)
                         }
                     }
 
                     Text(bite.mentalModel)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .font(.subheadline)
+                        .foregroundStyle(Studio.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
                         .multilineTextAlignment(.leading)
-
-                    if let mastery, mastery.attemptsCount > 0 {
-                        Text("\(mastery.attemptsCount) drills · Last \(Int((mastery.lastRubricScore * 100).rounded()))%")
-                            .font(.caption2.monospacedDigit())
-                            .foregroundStyle(.secondary)
-                    }
                 }
             }
-            .padding(14)
+            .padding(16)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 14))
+            .mvEditorialCard(cornerRadius: 14)
         }
         .buttonStyle(.plain)
-    }
-
-    // MARK: - History Segment
-
-    @ViewBuilder
-    private var historyContent: some View {
-        let ov = practiceState.overview
-        if ov.recentAttempts.isEmpty {
-            ContentUnavailableView(
-                "No Drills Yet",
-                systemImage: "text.quote",
-                description: Text("Complete your first 2-minute writing bite to track rubric accuracy over time.")
-            )
-            .padding(.top, 40)
-        } else {
-            if ov.trendPoints.count >= 2 {
-                VStack(alignment: .leading, spacing: 8) {
-                    Text("Rubric Pass Rate Over Time")
-                        .font(.subheadline.weight(.semibold))
-                    Chart(ov.trendPoints) { point in
-                        AreaMark(
-                            x: .value("Drill", point.index),
-                            y: .value("Score", point.rubricScore * 100)
-                        )
-                        .foregroundStyle(Color.teal.opacity(0.2))
-                        LineMark(
-                            x: .value("Drill", point.index),
-                            y: .value("Score", point.rubricScore * 100)
-                        )
-                        .foregroundStyle(.teal)
-                        .interpolationMethod(.catmullRom)
-                    }
-                    .chartYScale(domain: 0...100)
-                    .chartXAxis(.hidden)
-                    .frame(height: 110)
-                }
-                .padding(14)
-                .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 14))
-            }
-
-            VStack(alignment: .leading, spacing: 10) {
-                Text("Recent Attempts")
-                    .font(.headline)
-
-                ForEach(ov.recentAttempts) { attempt in
-                    let bite = WritingCatalog.bite(withId: attempt.biteId)
-                    let pct = Int((attempt.rubricScore * 100).rounded())
-                    Button {
-                        inspectedAttempt = attempt
-                    } label: {
-                        HStack(spacing: 10) {
-                            Image(systemName: attempt.inputMode == .voice ? "mic.fill" : "keyboard")
-                                .font(.caption.weight(.semibold))
-                                .foregroundStyle(.secondary)
-                                .frame(width: 28, height: 28)
-                                .background(Color.secondary.opacity(0.14), in: Circle())
-
-                            VStack(alignment: .leading, spacing: 3) {
-                                HStack {
-                                    Text(bite?.title ?? attempt.biteId)
-                                        .font(.subheadline.weight(.semibold))
-                                        .foregroundStyle(.primary)
-                                    Spacer()
-                                    Text("\(pct)% · \(attempt.confidence.title)")
-                                        .font(.caption2.monospacedDigit().weight(.semibold))
-                                        .foregroundStyle(iosConfidenceColor(attempt.confidence))
-                                }
-                                Text(attempt.transcript)
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
-                                    .lineLimit(2)
-                                    .multilineTextAlignment(.leading)
-                            }
-                        }
-                        .padding(12)
-                        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 12))
-                    }
-                    .buttonStyle(.plain)
-                    .contextMenu {
-                        Button("Inspect") { inspectedAttempt = attempt }
-                        Button("Delete", role: .destructive) {
-                            practiceState.deleteAttempt(attempt)
-                        }
-                    }
-                }
-            }
-        }
     }
 
     private func statusPill(_ message: String) -> some View {
         HStack(spacing: 8) {
             Image(systemName: "checkmark.circle.fill")
-                .foregroundStyle(.teal)
+                .foregroundStyle(MVTheme.accent)
             Text(message)
                 .font(.caption.weight(.medium))
             Spacer()
@@ -388,8 +214,138 @@ struct IOSWritingPracticeView: View {
             }
             .buttonStyle(.plain)
         }
-        .padding(10)
-        .background(Color.teal.opacity(0.12), in: RoundedRectangle(cornerRadius: 10))
+        .padding(12)
+        .mvEditorialCard(cornerRadius: 12)
+    }
+}
+
+private struct IOSWritingProgressSheet: View {
+    @Environment(\.dismiss) private var dismiss
+    @ObservedObject var practiceState: WritingPracticeState
+    let onSelectAttempt: (WritingAttempt) -> Void
+
+    var body: some View {
+        let ov = practiceState.overview
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 20) {
+                    HStack(spacing: 12) {
+                        summaryStat(label: "Practiced", value: "\(ov.sharpCount) of \(ov.totalBites)")
+                        summaryStat(label: "Due", value: "\(ov.dueCount)")
+                        summaryStat(
+                            label: "Average",
+                            value: ov.totalAttempts > 0 ? "\(Int((ov.averageRubricScore * 100).rounded()))%" : "—"
+                        )
+                    }
+
+                    if ov.recentAttempts.isEmpty {
+                        ContentUnavailableView(
+                            "No Drills Completed Yet",
+                            systemImage: "text.alignleft",
+                            description: Text("Complete your first articulation drill to track structure and consistency.")
+                        )
+                        .padding(.top, 24)
+                    } else {
+                        if ov.trendPoints.count >= 2 {
+                            VStack(alignment: .leading, spacing: 8) {
+                                Text("Clarity Trend")
+                                    .font(.headline.weight(.medium))
+                                    .fontDesign(.serif)
+                                Chart(ov.trendPoints) { point in
+                                    AreaMark(
+                                        x: .value("Drill", point.index),
+                                        y: .value("Score", point.rubricScore * 100)
+                                    )
+                                    .foregroundStyle(MVTheme.accent.opacity(0.18))
+                                    LineMark(
+                                        x: .value("Drill", point.index),
+                                        y: .value("Score", point.rubricScore * 100)
+                                    )
+                                    .foregroundStyle(MVTheme.accent)
+                                    .interpolationMethod(.catmullRom)
+                                }
+                                .chartYScale(domain: 0...100)
+                                .chartXAxis(.hidden)
+                                .frame(height: 120)
+                            }
+                            .padding(16)
+                            .mvEditorialCard(cornerRadius: 14)
+                        }
+
+                        VStack(alignment: .leading, spacing: 10) {
+                            Text("Recent Drills")
+                                .font(.footnote.weight(.medium))
+                                .foregroundStyle(.secondary)
+
+                            ForEach(ov.recentAttempts) { attempt in
+                                let bite = WritingCatalog.bite(withId: attempt.biteId)
+                                let pct = Int((attempt.rubricScore * 100).rounded())
+                                Button {
+                                    onSelectAttempt(attempt)
+                                } label: {
+                                    HStack(spacing: 10) {
+                                        Image(systemName: attempt.inputMode == .voice ? "mic.fill" : "keyboard")
+                                            .font(.caption)
+                                            .foregroundStyle(.secondary)
+                                            .frame(width: 24)
+
+                                        VStack(alignment: .leading, spacing: 3) {
+                                            HStack {
+                                                Text(bite?.title ?? attempt.biteId)
+                                                    .font(.subheadline.weight(.medium))
+                                                    .fontDesign(.serif)
+                                                    .foregroundStyle(.primary)
+                                                Spacer()
+                                                Text("\(pct)% · \(attempt.confidence.title)")
+                                                    .font(.caption2.monospacedDigit())
+                                                    .foregroundStyle(.secondary)
+                                            }
+                                            Text(attempt.transcript)
+                                                .font(.caption)
+                                                .foregroundStyle(.secondary)
+                                                .lineLimit(2)
+                                                .multilineTextAlignment(.leading)
+                                        }
+                                    }
+                                    .padding(14)
+                                    .mvEditorialCard(cornerRadius: 12)
+                                }
+                                .buttonStyle(.plain)
+                                .contextMenu {
+                                    Button("Inspect") { onSelectAttempt(attempt) }
+                                    Button("Delete", role: .destructive) {
+                                        practiceState.deleteAttempt(attempt)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                .padding(20)
+            }
+            .background(MVTheme.paperBackground.ignoresSafeArea())
+            .navigationTitle("Articulation Progress")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("Done") { dismiss() }
+                }
+            }
+        }
+    }
+
+    private func summaryStat(label: String, value: String) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(label)
+                .font(.caption2)
+                .foregroundStyle(.secondary)
+            Text(value)
+                .font(.headline.monospacedDigit())
+                .foregroundStyle(.primary)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(12)
+        .mvEditorialCard(cornerRadius: 12)
     }
 }
 
@@ -435,7 +391,7 @@ struct IOSWritingBiteFlowView: View {
 
                     ToolbarItem(placement: .topBarTrailing) {
                         if active.stage == .drill {
-                            Button(active.inputMode == .voice ? "Type instead" : "Use voice") {
+                            Button(active.inputMode == .voice ? "Draft in text" : "Speak instead") {
                                 practiceState.toggleInputMode()
                             }
                             .disabled(practiceState.isRecording || practiceState.isTranscribing)
@@ -554,9 +510,9 @@ struct IOSWritingBiteFlowView: View {
                 Button {
                     textDrillStartedAt = Date()
                     UIImpactFeedbackGenerator(style: .medium).impactOccurred()
-                    practiceState.advanceToDrill(inputMode: .voice)
+                    practiceState.advanceToDrill(inputMode: .text)
                 } label: {
-                    Label("Start \(active.drill.targetSeconds)s Voice Drill", systemImage: "mic.fill")
+                    Label("Draft in Text", systemImage: "square.and.pencil")
                         .font(.headline)
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 6)
@@ -566,9 +522,9 @@ struct IOSWritingBiteFlowView: View {
 
                 Button {
                     textDrillStartedAt = Date()
-                    practiceState.advanceToDrill(inputMode: .text)
+                    practiceState.advanceToDrill(inputMode: .voice)
                 } label: {
-                    Text("Practice with Quick Text")
+                    Label("Speak Instead (\(active.drill.targetSeconds)s)", systemImage: "mic.fill")
                         .font(.subheadline.weight(.medium))
                         .frame(maxWidth: .infinity)
                 }
@@ -830,7 +786,7 @@ struct IOSWritingBiteFlowView: View {
     }
 }
 
-private struct IOSWritingAttemptSheet: View {
+struct IOSWritingAttemptSheet: View {
     let attempt: WritingAttempt
     @ObservedObject var practiceState: WritingPracticeState
     @Environment(\.dismiss) private var dismiss
@@ -919,18 +875,13 @@ private struct IOSWritingAttemptSheet: View {
 }
 
 private func iosPillarAccent(_ pillar: WritingPillar) -> Color {
-    switch pillar {
-    case .clarityPersuasion: return .indigo
-    case .impromptuArgument: return .teal
-    case .storytelling: return .purple
-    case .technicalCrisp: return .blue
-    }
+    MVTheme.accent
 }
 
 private func iosConfidenceColor(_ confidence: WritingConfidence) -> Color {
     switch confidence {
-    case .fumbled: return .orange
-    case .gotIt: return .blue
-    case .automatic: return .teal
+    case .fumbled: return MVTheme.warmAmber
+    case .gotIt: return .secondary
+    case .automatic: return MVTheme.accent
     }
 }

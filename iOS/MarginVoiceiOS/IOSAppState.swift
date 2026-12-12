@@ -48,6 +48,7 @@ final class IOSAppState: NSObject, ObservableObject, AVAudioPlayerDelegate {
     @Published var expandedPromptStepIds: Set<String> = []
     @Published var historyCategoryFilter: FrameworkCategory?
     @Published var historyHighReliefOnly: Bool = false
+    @Published var journalFilter: JournalEntryFilter = .all
     @Published var frameworkSearchText: String = ""
     @Published var frameworkFilter: FrameworkPickerFilter = .all
     @Published var pinnedFrameworkIds: [String] = PinnedFrameworkStore.loadPinnedIds()
@@ -137,6 +138,26 @@ final class IOSAppState: NSObject, ObservableObject, AVAudioPlayerDelegate {
         }
     }
 
+    var journalEntries: [JournalEntry] {
+        JournalFeed.build(
+            sessions: timelineSummaries,
+            writingAttempts: writingState.overview.recentAttempts,
+            readingAttempts: readingState.overview.recentAttempts,
+            readingPassages: readingState.allPassages,
+            filter: journalFilter,
+            decompressCategory: (journalFilter == .all || journalFilter == .decompress) ? historyCategoryFilter : nil,
+            highShiftOnly: (journalFilter == .all || journalFilter == .decompress) ? historyHighReliefOnly : false
+        )
+    }
+
+    var journalInsights: JournalInsightsSummary {
+        JournalFeed.summarize(
+            sessions: filteredTimelineSummaries,
+            writingAttempts: writingState.overview.recentAttempts,
+            readingAttempts: readingState.overview.recentAttempts
+        )
+    }
+
     override init() {
         do {
             let dbURL = try DatabaseManager.defaultDatabaseURL()
@@ -162,13 +183,15 @@ final class IOSAppState: NSObject, ObservableObject, AVAudioPlayerDelegate {
         let args = ProcessInfo.processInfo.arguments
         if let idx = args.firstIndex(of: "--launch-tab"), args.indices.contains(idx + 1) {
             switch args[idx + 1] {
-            case "frameworks": selectedTab = .frameworks
+            case "frameworks", "reflect", "decompress": selectedTab = .frameworks
+            case "writing", "practice", "speak", "articulate": selectedTab = .writing
+            case "reading", "read": selectedTab = .reading
             case "session":
                 selectedTab = .frameworks
                 if let latest = timelineSummaries.first {
                     openSession(id: latest.session.id, in: .frameworks)
                 }
-            case "history": selectedTab = .history
+            case "history", "journal": selectedTab = .history
             default: break
             }
         }
@@ -501,7 +524,6 @@ final class IOSAppState: NSObject, ObservableObject, AVAudioPlayerDelegate {
                 }
 
                 self.isRecording = true
-                self.setKeepScreenAwake(true)
                 UIImpactFeedbackGenerator(style: .medium).impactOccurred()
 
                 self.recordingTimer?.invalidate()
@@ -516,7 +538,6 @@ final class IOSAppState: NSObject, ObservableObject, AVAudioPlayerDelegate {
                 self.recordingStep = nil
                 self.recordingPromptQuestion = nil
                 self.isRecording = false
-                self.setKeepScreenAwake(false)
                 self.errorMessage = "Failed to start recording: \(error.localizedDescription)"
             }
         }
@@ -527,7 +548,6 @@ final class IOSAppState: NSObject, ObservableObject, AVAudioPlayerDelegate {
         recordingTimer?.invalidate()
         recordingTimer = nil
         isRecording = false
-        setKeepScreenAwake(false)
         currentAudioLevel = 0.1
         UIImpactFeedbackGenerator(style: .light).impactOccurred()
 
@@ -658,10 +678,6 @@ final class IOSAppState: NSObject, ObservableObject, AVAudioPlayerDelegate {
             .appendingPathComponent(SessionMarkdownExporter.suggestedFilename(for: detail.session))
         try? markdown.write(to: url, atomically: true, encoding: .utf8)
         return url
-    }
-
-    private func setKeepScreenAwake(_ awake: Bool) {
-        UIApplication.shared.isIdleTimerDisabled = awake
     }
 
     private func showToast(_ message: String) {

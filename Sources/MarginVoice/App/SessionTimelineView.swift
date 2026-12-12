@@ -1,3 +1,4 @@
+import MarginVoiceUI
 import MarginVoiceCore
 import SwiftUI
 
@@ -23,8 +24,8 @@ struct SessionTimelineView: View {
         } else {
             ContentUnavailableView(
                 "No Session Selected",
-                systemImage: "point.3.connected.trianglepath.dotted",
-                description: Text("Pick a framework from the sidebar to begin speaking step by step.")
+                systemImage: "wind",
+                description: Text("Pick a framework from Decompress to work through it step by step.")
             )
         }
     }
@@ -35,12 +36,12 @@ struct SessionTimelineView: View {
         let accent = categoryAccent(detail.framework.category)
         return VStack(alignment: .leading, spacing: 0) {
             VStack(alignment: .leading, spacing: 4) {
-                Text("FRAMEWORK ARC")
+                Text("SESSION GUIDE")
                     .font(.caption2.weight(.bold))
                     .foregroundStyle(.secondary)
                 Text(detail.framework.name)
-                    .font(.headline)
-                Text("\(detail.completedStepIds.count) of \(detail.framework.steps.count) steps articulated")
+                    .font(.system(.title3, design: .serif, weight: .semibold))
+                Text("\(detail.completedStepIds.count) of \(detail.framework.steps.count) steps completed")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
@@ -118,7 +119,7 @@ struct SessionTimelineView: View {
                 .padding(.vertical, 12)
             }
         }
-        .background(Color(nsColor: .windowBackgroundColor))
+        .background(Studio.surface)
     }
 
     @ViewBuilder
@@ -209,7 +210,7 @@ struct SessionTimelineView: View {
                 }
             }
         }
-        .background(Color(nsColor: .textBackgroundColor))
+        .background(Studio.paper)
     }
 
     private func sessionHeader(detail: SessionDetail, accent: Color) -> some View {
@@ -230,8 +231,8 @@ struct SessionTimelineView: View {
                 } else {
                     HStack(spacing: 8) {
                         Text(detail.session.title)
-                            .font(.headline)
-                            .lineLimit(1)
+                            .font(.system(.title2, design: .serif, weight: .semibold))
+                            .fixedSize(horizontal: false, vertical: true)
                         Button {
                             titleDraft = detail.session.title
                             isEditingTitle = true
@@ -289,21 +290,12 @@ struct SessionTimelineView: View {
                 }
                 .controlSize(.small)
             } else {
-                Button("Finish & Check-In") {
+                Button("Finish session") {
                     appState.isCompletionCheckInPresented = true
                 }
                 .controlSize(.small)
                 .buttonStyle(.bordered)
             }
-
-            Button {
-                appState.exportActiveSessionMarkdown()
-            } label: {
-                Label("Export .md", systemImage: "square.and.arrow.up")
-            }
-            .controlSize(.small)
-            .buttonStyle(.borderedProminent)
-            .tint(accent)
         }
         .padding(.horizontal, 20)
         .padding(.vertical, 12)
@@ -352,7 +344,7 @@ private struct TimelineStepNodeRow: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(
                 RoundedRectangle(cornerRadius: 14)
-                    .fill(isActive ? accent.opacity(0.06) : Color(nsColor: .controlBackgroundColor))
+                    .fill(Studio.surface)
             )
             .overlay(
                 RoundedRectangle(cornerRadius: 14)
@@ -405,7 +397,7 @@ private struct TimelineStepNodeRow: View {
     private var stepHeaderRow: some View {
         HStack(spacing: 8) {
             Text(step.title)
-                .font(.title3.weight(.semibold))
+                .font(.system(.title3, design: .serif, weight: .semibold))
                 .foregroundStyle(isActive || isCompleted ? .primary : .secondary)
 
             Text(step.roleBadge)
@@ -530,7 +522,18 @@ private struct TimelineStepNodeRow: View {
             }
 
             // Step Action Bar
-            HStack(spacing: 10) {
+            HStack(spacing: 8) {
+                if !isComposingHere {
+                    Button {
+                        appState.startComposingTextNote(forStep: step)
+                    } label: {
+                        Label("Write Note", systemImage: "square.and.pencil")
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .tint(Studio.evergreen)
+                    .disabled(appState.isRecording || appState.isTranscribing)
+                }
+
                 Button {
                     if appState.isRecording {
                         appState.endPushToTalk()
@@ -539,23 +542,14 @@ private struct TimelineStepNodeRow: View {
                     }
                 } label: {
                     Label(
-                        appState.isRecording ? "Stop Speaking" : (takes.isEmpty ? "Speak This Step (Option–Space)" : "Add Voice Take"),
+                        appState.isRecording ? "Stop" : "Dictate",
                         systemImage: appState.isRecording ? "stop.circle.fill" : "mic.circle.fill"
                     )
                 }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(.bordered)
+                .help("Dictate a note or hold Option–Space")
                 .tint(appState.isRecording ? .red : accent)
                 .disabled(appState.isTranscribing)
-
-                if !isComposingHere {
-                    Button {
-                        appState.startComposingTextNote(forStep: step)
-                    } label: {
-                        Label("Write Note", systemImage: "square.and.pencil")
-                    }
-                    .buttonStyle(.bordered)
-                    .disabled(appState.isRecording || appState.isTranscribing)
-                }
 
                 Spacer()
 
@@ -565,7 +559,7 @@ private struct TimelineStepNodeRow: View {
                             appState.previousStep()
                         }
                     }
-                    Button(isLast ? "Finish & Check-In" : "Next Step →") {
+                    Button(isLast ? "Finish" : "Next →") {
                         appState.nextStep()
                     }
                     .buttonStyle(.bordered)
@@ -845,7 +839,7 @@ private struct CompletionCheckInSheet: View {
         let style = detail.framework.category.checkInStyle
         return VStack(alignment: .leading, spacing: 18) {
             Text("Session Check-In & Closure")
-                .font(.title3.weight(.semibold))
+                .font(.system(.title3, design: .serif, weight: .semibold))
 
             if let pre = detail.session.intensityPre {
                 Text(style == .clarity
