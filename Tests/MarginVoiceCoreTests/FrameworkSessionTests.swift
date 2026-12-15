@@ -3,9 +3,9 @@ import XCTest
 @testable import MarginVoiceCore
 
 final class FrameworkSessionTests: XCTestCase {
-    func testCatalogHasEighteenEvidenceBasedFrameworksWithQuestions() {
-        XCTAssertEqual(FrameworkCatalog.all.count, 18)
-        XCTAssertEqual(Set(FrameworkCatalog.all.map(\.id)).count, 18)
+    func testCatalogHasTwentyFourFrameworksWithQuestions() {
+        XCTAssertEqual(FrameworkCatalog.all.count, 24)
+        XCTAssertEqual(Set(FrameworkCatalog.all.map(\.id)).count, 24)
         XCTAssertEqual(FrameworkCatalog.frameworks(in: .ideaExploration).count, 4)
         for category in FrameworkCategory.allCases {
             XCTAssertFalse(FrameworkCatalog.frameworks(in: category).isEmpty)
@@ -19,6 +19,92 @@ final class FrameworkSessionTests: XCTestCase {
                 XCTAssertFalse(step.articulationCue.isEmpty)
             }
         }
+    }
+
+    func testSpecificEmotionGuidesAreDiscoverableByTopicNameAndEverydayPhrases() {
+        let filter = FrameworkPickerFilter.category(.specificEmotions)
+        let expected: [(ThinkingFramework, [String])] = [
+            (FrameworkCatalog.love, ["tenderness", "my heart feels full"]),
+            (FrameworkCatalog.hate, ["resentment", "I can’t stand them"]),
+            (FrameworkCatalog.jealousy, ["envy", "left out"]),
+            (FrameworkCatalog.disappointment, ["disappointments", "let down"]),
+            (FrameworkCatalog.fear, ["afraid", "I’m scared."]),
+            (FrameworkCatalog.wonder, ["I feel wonder", "I feel awe"])
+        ]
+
+        XCTAssertTrue(FrameworkPickerFilter.allCases.contains(filter))
+        XCTAssertEqual(FrameworkCatalog.filtered(filter: filter), expected.map { $0.0 })
+        for (framework, queries) in expected {
+            XCTAssertEqual(framework.category.checkInStyle, .emotionalClarity)
+            XCTAssertEqual(FrameworkCatalog.framework(withId: framework.id), framework)
+            XCTAssertEqual(FrameworkCatalog.filtered(query: framework.name).first, framework)
+            for query in queries {
+                XCTAssertTrue(FrameworkCatalog.filtered(filter: filter, query: query).contains(framework), query)
+                XCTAssertTrue(FrameworkCatalog.matches(framework, query: query), query)
+            }
+        }
+        XCTAssertEqual(FrameworkCatalog.fear.steps.first?.roleBadge, "Safety")
+    }
+
+    func testEmotionalClarityPersistsAndAppearsInJournalAndExports() throws {
+        let database = try DatabaseManager(path: nil)
+        let store = SessionStore(databaseManager: database)
+        let style = CheckInStyle.emotionalClarity
+        XCTAssertEqual(style.defaultPostRating(fromPre: 3), 3)
+        XCTAssertEqual(style.defaultPostRating(fromPre: nil), 5)
+        XCTAssertFalse(style.isPositiveShift(pre: 8, post: 4))
+        XCTAssertFalse(style.isPositiveShift(pre: 5, post: 5))
+        XCTAssertTrue(style.isPositiveShift(pre: 3, post: 8))
+        XCTAssertFalse(style.isSignificantShift(delta: -4))
+        XCTAssertTrue(style.isSignificantShift(delta: 5))
+
+        let love = FrameworkCatalog.love
+        let loveSession = try store.createSession(framework: love, intensityPre: 3)
+        _ = try store.addVoiceTake(
+            sessionId: loveSession.id,
+            step: love.steps[0],
+            transcript: "The small kindness made me feel loved.",
+            durationSeconds: 0
+        )
+        _ = try store.completeSession(sessionId: loveSession.id, intensityPost: 8)
+
+        let wonder = FrameworkCatalog.wonder
+        let wonderSession = try store.createSession(framework: wonder, intensityPre: 8)
+        _ = try store.addVoiceTake(
+            sessionId: wonderSession.id,
+            step: wonder.steps[0],
+            transcript: "I kept watching the light on the water.",
+            durationSeconds: 0
+        )
+        _ = try store.completeSession(sessionId: wonderSession.id, intensityPost: 4)
+
+        let detail = try store.fetchSessionDetail(sessionId: loveSession.id)
+        XCTAssertEqual(detail.session.category, .specificEmotions)
+        XCTAssertEqual(detail.session.intensityDelta, 5)
+        let sessionMarkdown = SessionMarkdownExporter.export(detail: detail)
+        XCTAssertTrue(sessionMarkdown.contains("category: \"Specific Emotions\""))
+        XCTAssertTrue(sessionMarkdown.contains("\nemotional_clarity_pre: 3"))
+        XCTAssertTrue(sessionMarkdown.contains("\nemotional_clarity_post: 8"))
+        XCTAssertTrue(sessionMarkdown.contains("\nemotional_clarity_delta: 5"))
+        XCTAssertTrue(sessionMarkdown.contains("**Emotional Clarity Shift:** 3/10 → 8/10 (+5)"))
+        XCTAssertFalse(sessionMarkdown.contains("\nclarity_pre:"))
+        XCTAssertFalse(sessionMarkdown.contains("\nintensity_pre:"))
+
+        let summaries = try store.fetchTimelineSummaries(category: .specificEmotions)
+        XCTAssertEqual(summaries.count, 2)
+        let highShiftEntries = JournalFeed.build(
+            sessions: summaries,
+            writingAttempts: [],
+            readingAttempts: [],
+            readingPassages: [],
+            highShiftOnly: true
+        )
+        XCTAssertEqual(highShiftEntries.compactMap { $0.decompressSummary?.session.id }, [loveSession.id])
+
+        let journalMarkdown = try JournalMarkdownExporter.export(databaseManager: database)
+        XCTAssertTrue(journalMarkdown.contains("Calmer or clearer in 1 of 2 check-ins"))
+        XCTAssertTrue(journalMarkdown.contains("**Emotional Clarity before** · 3/10"))
+        XCTAssertTrue(journalMarkdown.contains("**Emotional Clarity after** · 8/10"))
     }
 
     func testSessionStoreMultiTakeWorkflowAndCompletion() throws {

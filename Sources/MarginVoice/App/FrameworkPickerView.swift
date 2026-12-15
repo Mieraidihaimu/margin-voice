@@ -8,7 +8,7 @@ struct FrameworkPickerView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 22) {
-                StudioHeading("Decompress", "Choose a guide to work through a thought, in writing or out loud.")
+                StudioHeading("Decompress", "Choose a guide to explore a thought or feeling, in writing or out loud.")
 
                 if appState.frameworkFilter == .all, let candidate = appState.resumeCandidate,
                    appState.frameworkSearchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {

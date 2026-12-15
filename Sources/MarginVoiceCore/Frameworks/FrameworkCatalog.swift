@@ -37,14 +37,15 @@ public enum FrameworkCatalog {
             base = frameworks(in: category)
         }
 
-        let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { return base }
-
-        let terms = trimmed
-            .lowercased()
-            .split(whereSeparator: { $0.isWhitespace })
-            .map(String.init)
-        return base.filter { matches($0, terms: terms) }
+        let terms = searchTerms(query)
+        guard !terms.isEmpty else { return base }
+        var results = base.filter { matches($0, terms: terms) }
+        if filter == .all,
+           let exactMatch = results.firstIndex(where: { searchTerms($0.name) == terms }) {
+            let framework = results.remove(at: exactMatch)
+            results.insert(framework, at: 0)
+        }
+        return results
     }
 
     public static func count(
@@ -56,24 +57,28 @@ public enum FrameworkCatalog {
     }
 
     public static func matches(_ framework: ThinkingFramework, query: String) -> Bool {
-        let terms = query
-            .trimmingCharacters(in: .whitespacesAndNewlines)
-            .lowercased()
+        matches(framework, terms: searchTerms(query))
+    }
+
+    private static func searchTerms(_ query: String) -> [String] {
+        normalizedSearchText(query)
             .split(whereSeparator: { $0.isWhitespace })
-            .map(String.init)
-        guard !terms.isEmpty else { return true }
-        return matches(framework, terms: terms)
+            .map { $0.trimmingCharacters(in: .punctuationCharacters) }
+            .filter { !$0.isEmpty }
+    }
+
+    private static func normalizedSearchText(_ text: String) -> String {
+        text.lowercased().replacingOccurrences(of: "’", with: "'")
     }
 
     private static func matches(_ framework: ThinkingFramework, terms: [String]) -> Bool {
-        let searchableText = ([
+        let searchableText = normalizedSearchText(([
             framework.name,
             framework.purpose,
             framework.category.displayName
         ] + framework.triggerKeywords
           + framework.steps.flatMap { [$0.roleBadge, $0.title] })
-            .joined(separator: " ")
-            .lowercased()
+            .joined(separator: " "))
 
         return terms.allSatisfy { searchableText.contains($0) }
     }
@@ -96,7 +101,13 @@ public enum FrameworkCatalog {
         lateralCollision,
         thesisSteelmanCritique,
         minimumViableBet,
-        eveningBrainDump
+        eveningBrainDump,
+        love,
+        hate,
+        jealousy,
+        disappointment,
+        fear,
+        wonder
     ]
 
     // MARK: - 1. CBT Thought Record

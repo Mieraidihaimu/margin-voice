@@ -4,11 +4,13 @@ import GRDB
 public enum CheckInStyle: String, Codable, Sendable {
     case intensity
     case clarity
+    case emotionalClarity
 
     public var metricName: String {
         switch self {
         case .intensity: return "Intensity"
         case .clarity: return "Clarity"
+        case .emotionalClarity: return "Emotional Clarity"
         }
     }
 
@@ -16,6 +18,7 @@ public enum CheckInStyle: String, Codable, Sendable {
         switch self {
         case .intensity: return "Calm"
         case .clarity: return "Foggy hunch"
+        case .emotionalClarity: return "Hard to name"
         }
     }
 
@@ -23,6 +26,7 @@ public enum CheckInStyle: String, Codable, Sendable {
         switch self {
         case .intensity: return "Moderate"
         case .clarity: return "Taking shape"
+        case .emotionalClarity: return "Some sense"
         }
     }
 
@@ -30,6 +34,37 @@ public enum CheckInStyle: String, Codable, Sendable {
         switch self {
         case .intensity: return "Intense"
         case .clarity: return "Crisp & actionable"
+        case .emotionalClarity: return "Clear to me"
+        }
+    }
+
+    public var ratingQuestion: String {
+        switch self {
+        case .intensity: return "How strong is the feeling or tension right now?"
+        case .clarity: return "How crisp and actionable does your idea feel right now?"
+        case .emotionalClarity: return "How well do you understand what you’re feeling right now?"
+        }
+    }
+
+    public func completionPrompt(fromPre pre: Int?) -> String {
+        let question = ratingQuestion
+        guard let pre else { return question }
+        return "You started at \(pre)/10 for \(metricName.lowercased()). \(question)"
+    }
+
+    public func ratingOptionLabel(_ rating: Int) -> String {
+        switch rating {
+        case 1: return "\(rating)/10 · \(lowAnchor)"
+        case 5: return "\(rating)/10 · \(midAnchor)"
+        case 10: return "\(rating)/10 · \(highAnchor)"
+        default: return "\(rating)/10"
+        }
+    }
+
+    public var exportMetricKey: String {
+        switch self {
+        case .intensity, .clarity: return rawValue
+        case .emotionalClarity: return "emotional_clarity"
         }
     }
 
@@ -37,6 +72,7 @@ public enum CheckInStyle: String, Codable, Sendable {
         switch self {
         case .intensity: return "Emotional Shift"
         case .clarity: return "Clarity Shift"
+        case .emotionalClarity: return "Emotional Clarity Shift"
         }
     }
 
@@ -44,12 +80,13 @@ public enum CheckInStyle: String, Codable, Sendable {
         switch self {
         case .intensity: return "Initial Intensity"
         case .clarity: return "Initial Clarity"
+        case .emotionalClarity: return "Initial Emotional Clarity"
         }
     }
 
     public var exportTakeawayLabel: String {
         switch self {
-        case .intensity: return "Takeaway"
+        case .intensity, .emotionalClarity: return "Takeaway"
         case .clarity: return "Core Thesis & Next Move"
         }
     }
@@ -57,24 +94,22 @@ public enum CheckInStyle: String, Codable, Sendable {
     public func isPositiveShift(pre: Int, post: Int) -> Bool {
         switch self {
         case .intensity: return post < pre
-        case .clarity: return post > pre
+        case .clarity, .emotionalClarity: return post > pre
         }
     }
 
     public func isSignificantShift(delta: Int) -> Bool {
         switch self {
         case .intensity: return delta <= -2
-        case .clarity: return delta >= 2
+        case .clarity, .emotionalClarity: return delta >= 2
         }
     }
 
     public func defaultPostRating(fromPre pre: Int?) -> Int {
-        guard let pre else {
-            return self == .clarity ? 7 : 4
-        }
         switch self {
-        case .intensity: return max(1, pre - 2)
-        case .clarity: return min(10, pre + 2)
+        case .intensity: return pre.map { max(1, $0 - 2) } ?? 4
+        case .clarity: return pre.map { min(10, $0 + 2) } ?? 7
+        case .emotionalClarity: return pre ?? 5
         }
     }
 }
@@ -86,6 +121,7 @@ public enum FrameworkCategory: String, Codable, CaseIterable, Sendable, Identifi
     case structuredThinking = "structured_thinking"
     case ideaExploration = "idea_exploration"
     case dailyClarity = "daily_clarity"
+    case specificEmotions = "specific_emotions"
 
     public var id: String { rawValue }
 
@@ -97,6 +133,7 @@ public enum FrameworkCategory: String, Codable, CaseIterable, Sendable, Identifi
         case .structuredThinking: return "Structured Thinking"
         case .ideaExploration: return "Idea Exploration"
         case .dailyClarity: return "Daily Clarity"
+        case .specificEmotions: return "Specific Emotions"
         }
     }
 
@@ -108,12 +145,14 @@ public enum FrameworkCategory: String, Codable, CaseIterable, Sendable, Identifi
         case .structuredThinking: return "point.3.connected.trianglepath.dotted"
         case .ideaExploration: return "sparkles"
         case .dailyClarity: return "moon.stars"
+        case .specificEmotions: return "heart.circle"
         }
     }
 
     public var checkInStyle: CheckInStyle {
         switch self {
         case .ideaExploration: return .clarity
+        case .specificEmotions: return .emotionalClarity
         case .worryManagement, .stressReset, .emotionalDiscovery, .structuredThinking, .dailyClarity:
             return .intensity
         }

@@ -151,7 +151,7 @@ struct LongitudinalTimelineView: View {
     private var emotionalShiftChartCard: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
-                Text("Intensity & Clarity Shift (Pre → Post)")
+                Text("Before & After Check-Ins")
                     .font(.headline)
                 Spacer()
                 Text("Teal = positive shift · Orange = flat/reversed")
@@ -159,30 +159,37 @@ struct LongitudinalTimelineView: View {
                     .foregroundStyle(.secondary)
             }
 
+            if chartableSessions.contains(where: { $0.category == .specificEmotions }) {
+                Text("Specific Emotions sessions track emotional clarity.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+
             Chart(chartableSessions) { session in
                 let pre = session.intensityPre ?? 5
                 let post = session.intensityPost ?? 5
-                let improved = session.category.checkInStyle.isPositiveShift(pre: pre, post: post)
+                let style = session.category.checkInStyle
+                let improved = style.isPositiveShift(pre: pre, post: post)
                 let barColor: Color = improved ? .teal : .orange
 
                 RuleMark(
                     x: .value("Session", session.createdAt),
-                    yStart: .value("Pre", pre),
-                    yEnd: .value("Post", post)
+                    yStart: .value("\(style.metricName) before", pre),
+                    yEnd: .value("\(style.metricName) after", post)
                 )
                 .lineStyle(StrokeStyle(lineWidth: 4, lineCap: .round))
                 .foregroundStyle(barColor.opacity(0.65))
 
                 PointMark(
                     x: .value("Session", session.createdAt),
-                    y: .value("Pre", pre)
+                    y: .value("\(style.metricName) before", pre)
                 )
                 .foregroundStyle(.secondary)
                 .symbolSize(48)
 
                 PointMark(
                     x: .value("Session", session.createdAt),
-                    y: .value("Post", post)
+                    y: .value("\(style.metricName) after", post)
                 )
                 .foregroundStyle(barColor)
                 .symbolSize(70)
@@ -254,8 +261,9 @@ struct LongitudinalTimelineView: View {
                             .background(accent.opacity(0.14), in: Capsule())
 
                         if let pre = summary.session.intensityPre, let post = summary.session.intensityPost {
-                            let improved = summary.session.category.checkInStyle.isPositiveShift(pre: pre, post: post)
-                            Text("\(pre) → \(post)")
+                            let style = summary.session.category.checkInStyle
+                            let improved = style.isPositiveShift(pre: pre, post: post)
+                            Text("\(style.metricName) · \(pre) → \(post)")
                                 .font(.caption.monospacedDigit().weight(.bold))
                                 .foregroundStyle(improved ? .teal : .orange)
                                 .padding(.horizontal, 7)

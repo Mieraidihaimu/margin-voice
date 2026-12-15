@@ -38,7 +38,7 @@ Unstructured notes and open-ended blank pages make it hard to untangle stress, s
 
 ## Core Loop
 
-- **Decompress** *(18 Frameworks)* — Step-by-step protocols for worry management, stress reset, emotional discovery, structured thinking, idea exploration, and daily clarity with before/after check-ins.
+- **Decompress** *(24 Frameworks)* — Guided reflections for specific emotions, worry, stress, emotional discovery, structured thinking, idea exploration, and daily clarity with optional before-and-after check-ins.
 - **Articulate** *(16 communication and writing frameworks)* — Study a worked example, write or speak a response, then review it with a short checklist. Leitner spaced repetition schedules the next review.
 - **Read** — Paced reading drills (`Guided Pacer`, `1-Word ORP`, `Phrase RSVP`, `Skim & Scan`) with semantic phrase chunking and comprehension checks.
 - **Journal** — One unified chronological log and insights view across **Decompress** reflections, **Articulate** drills, and **Read** sessions.
@@ -56,10 +56,18 @@ Each framework has three drills. Choose **Bite-Size Writing** to work on one to 
 | Storytelling | Story Spine · Show, Don't Tell |
 | Technical & Crisp Messaging | Context → Trade-off → Decision · Hook → Bridge → Takeaway |
 
-## Decompress Frameworks (18 Evidence-Based Protocols)
+## Decompress Frameworks
+
+Find **Specific Emotions** near the top of Decompress or in the Topics menu. Search by emotion or a phrase such as “left out,” “let down,” or “I feel awe.” The six guides use an optional **Emotional Clarity** check-in to record how well you understand what you’re feeling, even when the emotion stays strong.
 
 | Category | Framework | Steps | Purpose |
 | :--- | :--- | :--- | :--- |
+| **Specific Emotions** | **Love** | `Notice → Savor → Appreciate → Choose` | Linger with affection and decide whether to share it. |
+| **Specific Emotions** | **Hate** | `Name → Understand → Pause → Protect` | Recognize what crossed a line and choose a boundary you can hold. |
+| **Specific Emotions** | **Jealousy** | `Observe → Distinguish → Identify → Choose` | Separate observations from assumptions and decide how to respond while respecting others’ choices. |
+| **Specific Emotions** | **Disappointment** | `Hope → Describe → Acknowledge → Care` | Name what you hoped for and give the loss time to register. |
+| **Specific Emotions** | **Fear** | `Safety → Orient → Separate → Support` | Check your immediate safety, distinguish present conditions from what you anticipate, and choose support. |
+| **Specific Emotions** | **Wonder** | `Recall → Linger → Explore → Remember` | Stay with a remarkable detail and leave room for curiosity. |
 | **Worry Management** | **CBT Thought Record** | `Context → Catch → Audit → Reframe → Action` | Interrupt catastrophic spirals by separating objective facts from automatic interpretations. |
 | **Worry Management** | **Decatastrophizing & Control Audit** | `Expose → Calibrate → Resilience → Boundary → Close` | Shrink vague dread into a concrete survival plan and isolate what is within your control. |
 | **Worry Management** | **Cognitive Defusion & Story Stripping** | `Vent → Separate → Defuse → Label → Step` | Dissolve sticky rumination, dread, or shame by separating bare facts from the mind's commentary. |
@@ -88,7 +96,7 @@ Each framework has three drills. Choose **Bite-Size Writing** to work on one to 
   - Optionally dictate via on-device **WhisperKit** (`tiny.en`, `base.en`, `small.en`) using `Option–Space` / `Control–Shift–Space` on macOS or hold-to-speak on iOS, with inline transcript editing and optional `.wav` clips.
 - **Timeline & Mastery Visualizations:**
   - **Intra-Session Spine:** Completed steps collapse cleanly while active steps show exploration prompts, cues, and notes.
-  - **Unified Journal & Insights:** Browse **Decompress**, **Articulate**, and **Read** entries in one feed, and track **Pre → Post** emotional/clarity shifts (`Swift Charts`), rubric trends, and effective WPM (`eWPM`).
+  - **Unified Journal & Insights:** Browse **Decompress**, **Articulate**, and **Read** entries in one feed. Track before-and-after intensity, emotional clarity, and idea clarity alongside rubric trends and effective WPM (`eWPM`).
 - **100% Local & Exportable:**
   - Local **SQLite** (`GRDB`) storage with zero cloud accounts or external APIs.
   - From **Journal**, choose **Export Journal & Progress** to save the full history and progress summary in one Markdown file on macOS or iOS.
@@ -103,7 +111,7 @@ margin-voice/
 ├── MarginVoice.xcodeproj                # Xcode project for MarginVoiceiOS (iPhone & iPad)
 ├── Sources/
 │   ├── MarginVoiceCore/
-│   │   ├── Frameworks/                  # FrameworkCatalog (18 protocols) & models
+│   │   ├── Frameworks/                  # FrameworkCatalog (24 guides) & models
 │   │   ├── Writing/                     # Articulate catalog, drills, review scheduler and exports
 │   │   ├── Storage/                     # SQLite migrations (DatabaseManager) & SessionStore
 │   │   ├── Audio/                       # AVAudioEngine 16 kHz capture & macOS global hotkeys

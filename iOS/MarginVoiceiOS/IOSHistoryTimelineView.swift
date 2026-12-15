@@ -192,12 +192,6 @@ struct IOSHistoryTimelineView: View {
                         .multilineTextAlignment(.leading)
                         .fixedSize(horizontal: false, vertical: true)
 
-                    if let pre = summary.session.intensityPre, let post = summary.session.intensityPost {
-                        Text("· \(pre) → \(post)")
-                            .font(.caption.monospacedDigit())
-                            .foregroundStyle(.secondary)
-                    }
-
                     Spacer(minLength: 8)
 
                     Text(summary.session.createdAt.formatted(.dateTime.day().month(.abbreviated)))
@@ -210,6 +204,12 @@ struct IOSHistoryTimelineView: View {
                     .fontDesign(.serif)
                     .foregroundStyle(.primary)
                     .multilineTextAlignment(.leading)
+
+                if let pre = summary.session.intensityPre, let post = summary.session.intensityPost {
+                    Text("\(summary.session.category.checkInStyle.metricName) · \(pre) → \(post)")
+                        .font(.caption.monospacedDigit())
+                        .foregroundStyle(.secondary)
+                }
 
                 if let preview = summary.takeawayPreview {
                     Text(preview)
@@ -529,29 +529,36 @@ private struct IOSJournalInsightsSheet: View {
                                 .font(.headline.weight(.medium))
                                 .fontDesign(.serif)
 
+                            if sessions.contains(where: { $0.category == .specificEmotions }) {
+                                Text("Specific Emotions sessions track emotional clarity.")
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                            }
+
                             Chart(sessions) { session in
                                 let pre = session.intensityPre ?? 5
                                 let post = session.intensityPost ?? 5
-                                let improved = session.category.checkInStyle.isPositiveShift(pre: pre, post: post)
+                                let style = session.category.checkInStyle
+                                let improved = style.isPositiveShift(pre: pre, post: post)
                                 let color: Color = improved ? MVTheme.accent : MVTheme.warmAmber
 
                                 RuleMark(
                                     x: .value("Session", session.createdAt),
-                                    yStart: .value("Pre", pre),
-                                    yEnd: .value("Post", post)
+                                    yStart: .value("\(style.metricName) before", pre),
+                                    yEnd: .value("\(style.metricName) after", post)
                                 )
                                 .lineStyle(StrokeStyle(lineWidth: 4, lineCap: .round))
                                 .foregroundStyle(color.opacity(0.65))
 
                                 PointMark(
                                     x: .value("Session", session.createdAt),
-                                    y: .value("Pre", pre)
+                                    y: .value("\(style.metricName) before", pre)
                                 )
                                 .foregroundStyle(.secondary)
 
                                 PointMark(
                                     x: .value("Session", session.createdAt),
-                                    y: .value("Post", post)
+                                    y: .value("\(style.metricName) after", post)
                                 )
                                 .foregroundStyle(color)
                             }

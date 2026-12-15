@@ -130,22 +130,26 @@ struct IOSSessionTimelineView: View {
                     .foregroundStyle(.secondary)
 
                 Spacer(minLength: 6)
+            }
 
-                if let pre = detail.session.intensityPre, let post = detail.session.intensityPost {
-                    Text("\(pre) → \(post)")
-                        .font(.caption.monospacedDigit())
-                        .foregroundStyle(.secondary)
-                } else {
+            if let pre = detail.session.intensityPre, let post = detail.session.intensityPost {
+                Text("\(style.metricName) · \(pre) → \(post)")
+                    .font(.caption.monospacedDigit())
+                    .foregroundStyle(.secondary)
+            } else {
+                HStack(spacing: 8) {
                     Menu {
-                        ForEach(1...10, id: \.self) { level in
-                            Button("\(style.metricName): \(level)/10") {
-                                appState.updatePreIntensity(level)
-                            }
-                        }
+                        CheckInRatingOptions(style: style, select: appState.updatePreIntensity)
                     } label: {
-                        Text(detail.session.intensityPre.map { "Start: \($0)/10" } ?? "+ Check-in")
+                        Text(detail.session.intensityPre.map { "\(style.metricName) before · \($0)/10" }
+                             ?? "+ \(style.metricName) Check-In")
                             .font(.caption)
                             .foregroundStyle(accent)
+                    }
+                    if let post = detail.session.intensityPost {
+                        Text("\(style.metricName) after · \(post)/10")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
                     }
                 }
             }

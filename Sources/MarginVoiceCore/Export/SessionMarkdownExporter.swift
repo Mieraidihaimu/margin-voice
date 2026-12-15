@@ -29,7 +29,7 @@ public enum SessionMarkdownExporter {
         let iso = ISO8601DateFormatter()
         iso.formatOptions = [.withInternetDateTime]
 
-        let metricPrefix = style == .clarity ? "clarity" : "intensity"
+        let metricPrefix = style.exportMetricKey
 
         var lines: [String] = []
         lines.append("---")

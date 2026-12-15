@@ -261,17 +261,19 @@ struct SessionTimelineView: View {
                             .foregroundStyle(improved ? Color.teal : Color.secondary)
                     } else {
                         Menu {
-                            ForEach(1...10, id: \.self) { level in
-                                Button("Start \(style.metricName): \(level)/10") {
-                                    appState.updatePreIntensity(level)
-                                }
-                            }
+                            CheckInRatingOptions(style: style, select: appState.updatePreIntensity)
                         } label: {
-                            Text(detail.session.intensityPre.map { "Start: \($0)/10" } ?? "+ Start \(style.metricName)")
+                            Text(detail.session.intensityPre.map { "\(style.metricName) before: \($0)/10" }
+                                 ?? "+ Start \(style.metricName)")
                                 .font(.caption)
                         }
                         .menuStyle(.borderlessButton)
                         .fixedSize()
+                        if let post = detail.session.intensityPost {
+                            Text("\(style.metricName) after: \(post)/10")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
                     }
 
                     if detail.session.isCompleted {
@@ -841,19 +843,9 @@ private struct CompletionCheckInSheet: View {
             Text("Session Check-In & Closure")
                 .font(.system(.title3, design: .serif, weight: .semibold))
 
-            if let pre = detail.session.intensityPre {
-                Text(style == .clarity
-                     ? "You started at clarity \(pre)/10. How crisp and actionable does the idea feel right now?"
-                     : "You started at intensity \(pre)/10. How strong is the feeling or tension right now?")
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-            } else {
-                Text(style == .clarity
-                     ? "How crisp and actionable does your idea feel after stepping through \(detail.framework.name)?"
-                     : "How calm or intense do you feel after articulating through \(detail.framework.name)?")
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-            }
+            Text(style.completionPrompt(fromPre: detail.session.intensityPre))
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
 
             VStack(spacing: 6) {
                 HStack {
@@ -865,6 +857,7 @@ private struct CompletionCheckInSheet: View {
                         .foregroundStyle(.teal)
                 }
                 Slider(value: $postIntensity, in: 1...10, step: 1)
+                    .accessibilityLabel(style.metricName)
                 HStack {
                     Text("1 \(style.lowAnchor)")
                     Spacer()

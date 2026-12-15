@@ -220,10 +220,13 @@ struct MainContentView: View {
                                     .foregroundStyle(.secondary)
                                     .lineLimit(1)
                                 if let pre = summary.session.intensityPre, let post = summary.session.intensityPost {
-                                    let improved = summary.session.category.checkInStyle.isPositiveShift(pre: pre, post: post)
+                                    let style = summary.session.category.checkInStyle
+                                    let improved = style.isPositiveShift(pre: pre, post: post)
                                     Text("\(pre)→\(post)")
                                         .font(.caption2.monospacedDigit().weight(.bold))
                                         .foregroundStyle(improved ? .teal : .orange)
+                                        .help("\(style.metricName) · \(pre) → \(post)")
+                                        .accessibilityLabel("\(style.metricName), \(pre) to \(post)")
                                 }
                             }
                         }

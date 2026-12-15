@@ -223,19 +223,9 @@ struct IOSCompletionCheckInSheet: View {
         return NavigationStack {
             Form {
                 Section("Closure") {
-                    if let pre = detail.session.intensityPre {
-                        Text(style == .clarity
-                             ? "Started at \(pre)/10. Where is your idea clarity right now?"
-                             : "Started at \(pre)/10. Where is your intensity right now?")
-                            .font(.subheadline)
-                            .foregroundStyle(.secondary)
-                    } else {
-                        Text(style == .clarity
-                             ? "How crisp and actionable does your idea feel after stepping through \(detail.framework.name)?"
-                             : "How settled or intense do you feel after stepping through \(detail.framework.name)?")
-                            .font(.subheadline)
-                            .foregroundStyle(.secondary)
-                    }
+                    Text(style.completionPrompt(fromPre: detail.session.intensityPre))
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
                     HStack {
                         Text("Post \(style.metricName)")
                         Spacer()
@@ -244,6 +234,7 @@ struct IOSCompletionCheckInSheet: View {
                             .bold()
                     }
                     Slider(value: $postIntensity, in: 1...10, step: 1)
+                        .accessibilityLabel(style.metricName)
                     HStack {
                         Text("1 \(style.lowAnchor)")
                         Spacer()

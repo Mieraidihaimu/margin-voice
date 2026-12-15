@@ -34,6 +34,7 @@ public enum Studio {
         case .worryManagement: return adaptive(0x4967A2, 0xA8C0FF)
         case .stressReset: return accent
         case .emotionalDiscovery: return adaptive(0xA04F67, 0xFFAFC3)
+        case .specificEmotions: return adaptive(0x8A426F, 0xF2A8D5)
         case .structuredThinking: return amber
         case .ideaExploration: return adaptive(0x137284, 0x83D2DF)
         case .dailyClarity: return adaptive(0x745994, 0xCEB1F5)
@@ -70,7 +71,7 @@ public enum Landscape: String, CaseIterable, View {
         switch category {
         case .stressReset, .ideaExploration: return .forest
         case .worryManagement, .structuredThinking: return .lake
-        case .dailyClarity, .emotionalDiscovery: return .night
+        case .dailyClarity, .emotionalDiscovery, .specificEmotions: return .night
         }
     }
 

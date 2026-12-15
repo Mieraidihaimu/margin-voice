@@ -13,6 +13,9 @@ public struct FrameworkLibrary: View {
     private let preview: (ThinkingFramework) -> Void
     private let pin: (String) -> Void
 
+    private static let topics = [FrameworkCategory.specificEmotions]
+        + FrameworkCategory.allCases.filter { $0 != .specificEmotions }
+
     public init(filter: Binding<FrameworkPickerFilter>, query: String, items: [ThinkingFramework],
                 shortcuts: [ThinkingFramework], pinned: [String], selected: String? = nil,
                 start: @escaping (ThinkingFramework) -> Void, preview: @escaping (ThinkingFramework) -> Void,
@@ -83,7 +86,7 @@ public struct FrameworkLibrary: View {
                     }
                 }
             } else if filter == .all && query.isEmpty {
-                ForEach(FrameworkCategory.allCases) { category in
+                ForEach(Self.topics) { category in
                     section(category.displayName, items.filter { $0.category == category })
                 }
             } else {
@@ -108,7 +111,7 @@ public struct FrameworkLibrary: View {
                     set: { filter = $0 }
                 )) {
                     Text("All topics").tag(FrameworkPickerFilter.all)
-                    ForEach(FrameworkCategory.allCases) { topic in
+                    ForEach(Self.topics) { topic in
                         Label(topic.displayName, systemImage: topic.systemImage)
                             .tag(FrameworkPickerFilter.category(topic))
                     }
