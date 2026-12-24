@@ -18,6 +18,19 @@
 		A10000080000000000000001 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = A20000080000000000000001 /* Assets.xcassets */; };
 		A10000100000000000000001 /* MarginVoiceCore in Frameworks */ = {isa = PBXBuildFile; productRef = A60000010000000000000001 /* MarginVoiceCore */; };
 		A10000120000000000000001 /* MarginVoiceUI in Frameworks */ = {isa = PBXBuildFile; productRef = A60000020000000000000001 /* MarginVoiceUI */; };
+		A10000130000000000000001 /* IOSVoiceModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000110000000000000001 /* IOSVoiceModels.swift */; };
+		A10000140000000000000001 /* ModelServingClient in Frameworks */ = {isa = PBXBuildFile; productRef = A60000030000000000000001 /* ModelServingClient */; };
+		A11000010000000000000001 /* BritishVowelGuide.swift in Sources */ = {isa = PBXBuildFile; fileRef = A21000010000000000000001 /* BritishVowelGuide.swift */; };
+		A11000020000000000000001 /* BurgFormants.swift in Sources */ = {isa = PBXBuildFile; fileRef = A21000020000000000000001 /* BurgFormants.swift */; };
+		A11000030000000000000001 /* CoachSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = A21000030000000000000001 /* CoachSession.swift */; };
+		A11000040000000000000001 /* IOSVocalCoachView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A21000040000000000000001 /* IOSVocalCoachView.swift */; };
+		A11000050000000000000001 /* MobilePrompt.swift in Sources */ = {isa = PBXBuildFile; fileRef = A21000050000000000000001 /* MobilePrompt.swift */; };
+		A11000060000000000000001 /* PracticeAudio.swift in Sources */ = {isa = PBXBuildFile; fileRef = A21000060000000000000001 /* PracticeAudio.swift */; };
+		A11000070000000000000001 /* PracticeReview.swift in Sources */ = {isa = PBXBuildFile; fileRef = A21000070000000000000001 /* PracticeReview.swift */; };
+		A11000080000000000000001 /* PracticeSentence.swift in Sources */ = {isa = PBXBuildFile; fileRef = A21000080000000000000001 /* PracticeSentence.swift */; };
+		A11000090000000000000001 /* VoiceContour.swift in Sources */ = {isa = PBXBuildFile; fileRef = A21000090000000000000001 /* VoiceContour.swift */; };
+		A110000A0000000000000001 /* VowelAnalysis.swift in Sources */ = {isa = PBXBuildFile; fileRef = A210000A0000000000000001 /* VowelAnalysis.swift */; };
+		A110000B0000000000000001 /* VocalCoachResources in Resources */ = {isa = PBXBuildFile; fileRef = A210000B0000000000000001 /* VocalCoachResources */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -29,9 +42,21 @@
 		A20000060000000000000001 /* IOSFrameworkPickerAndSheets.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IOSFrameworkPickerAndSheets.swift; sourceTree = "<group>"; };
 		A20000090000000000000001 /* IOSWritingPracticeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IOSWritingPracticeView.swift; sourceTree = "<group>"; };
 		A20000100000000000000001 /* IOSReadingPracticeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IOSReadingPracticeView.swift; sourceTree = "<group>"; };
+		A20000110000000000000001 /* IOSVoiceModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IOSVoiceModels.swift; sourceTree = "<group>"; };
 		A20000070000000000000001 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		A20000080000000000000001 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		A20000990000000000000001 /* MarginVoiceiOS.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = MarginVoiceiOS.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		A21000010000000000000001 /* BritishVowelGuide.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BritishVowelGuide.swift; sourceTree = "<group>"; };
+		A21000020000000000000001 /* BurgFormants.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BurgFormants.swift; sourceTree = "<group>"; };
+		A21000030000000000000001 /* CoachSession.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CoachSession.swift; sourceTree = "<group>"; };
+		A21000040000000000000001 /* IOSVocalCoachView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IOSVocalCoachView.swift; sourceTree = "<group>"; };
+		A21000050000000000000001 /* MobilePrompt.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MobilePrompt.swift; sourceTree = "<group>"; };
+		A21000060000000000000001 /* PracticeAudio.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PracticeAudio.swift; sourceTree = "<group>"; };
+		A21000070000000000000001 /* PracticeReview.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PracticeReview.swift; sourceTree = "<group>"; };
+		A21000080000000000000001 /* PracticeSentence.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PracticeSentence.swift; sourceTree = "<group>"; };
+		A21000090000000000000001 /* VoiceContour.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VoiceContour.swift; sourceTree = "<group>"; };
+		A210000A0000000000000001 /* VowelAnalysis.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VowelAnalysis.swift; sourceTree = "<group>"; };
+		A210000B0000000000000001 /* VocalCoachResources */ = {isa = PBXFileReference; lastKnownFileType = folder; path = VocalCoachResources; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -41,6 +66,7 @@
 			files = (
 				A10000100000000000000001 /* MarginVoiceCore in Frameworks */,
 				A10000120000000000000001 /* MarginVoiceUI in Frameworks */,
+				A10000140000000000000001 /* ModelServingClient in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -62,10 +88,12 @@
 				A20000020000000000000001 /* IOSAppState.swift */,
 				A20000030000000000000001 /* IOSSessionTimelineView.swift */,
 				A20000040000000000000001 /* IOSVoiceBar.swift */,
+				A20000110000000000000001 /* IOSVoiceModels.swift */,
 				A20000050000000000000001 /* IOSHistoryTimelineView.swift */,
 				A20000060000000000000001 /* IOSFrameworkPickerAndSheets.swift */,
 				A20000090000000000000001 /* IOSWritingPracticeView.swift */,
 				A20000100000000000000001 /* IOSReadingPracticeView.swift */,
+				A40000040000000000000001 /* VocalCoach */,
 				A20000070000000000000001 /* Info.plist */,
 				A20000080000000000000001 /* Assets.xcassets */,
 			);
@@ -78,6 +106,24 @@
 				A20000990000000000000001 /* MarginVoiceiOS.app */,
 			);
 			name = Products;
+			sourceTree = "<group>";
+		};
+		A40000040000000000000001 /* VocalCoach */ = {
+			isa = PBXGroup;
+			children = (
+				A21000010000000000000001 /* BritishVowelGuide.swift */,
+				A21000020000000000000001 /* BurgFormants.swift */,
+				A21000030000000000000001 /* CoachSession.swift */,
+				A21000040000000000000001 /* IOSVocalCoachView.swift */,
+				A21000050000000000000001 /* MobilePrompt.swift */,
+				A21000060000000000000001 /* PracticeAudio.swift */,
+				A21000070000000000000001 /* PracticeReview.swift */,
+				A21000080000000000000001 /* PracticeSentence.swift */,
+				A21000090000000000000001 /* VoiceContour.swift */,
+				A210000A0000000000000001 /* VowelAnalysis.swift */,
+				A210000B0000000000000001 /* VocalCoachResources */,
+			);
+			path = VocalCoach;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
@@ -99,6 +145,7 @@
 			packageProductDependencies = (
 				A60000010000000000000001 /* MarginVoiceCore */,
 				A60000020000000000000001 /* MarginVoiceUI */,
+				A60000030000000000000001 /* ModelServingClient */,
 			);
 			productName = MarginVoiceiOS;
 			productReference = A20000990000000000000001 /* MarginVoiceiOS.app */;
@@ -130,6 +177,7 @@
 			mainGroup = A40000010000000000000001;
 			packageReferences = (
 				A90000010000000000000001 /* XCLocalSwiftPackageReference "." */,
+				A90000020000000000000001 /* XCLocalSwiftPackageReference "../ModelServing" */,
 			);
 			productRefGroup = A40000030000000000000001 /* Products */;
 			projectDirPath = "";
@@ -146,6 +194,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				A10000080000000000000001 /* Assets.xcassets in Resources */,
+				A110000B0000000000000001 /* VocalCoachResources in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -160,10 +209,21 @@
 				A10000020000000000000001 /* IOSAppState.swift in Sources */,
 				A10000030000000000000001 /* IOSSessionTimelineView.swift in Sources */,
 				A10000040000000000000001 /* IOSVoiceBar.swift in Sources */,
+				A10000130000000000000001 /* IOSVoiceModels.swift in Sources */,
 				A10000050000000000000001 /* IOSHistoryTimelineView.swift in Sources */,
 				A10000060000000000000001 /* IOSFrameworkPickerAndSheets.swift in Sources */,
 				A10000090000000000000001 /* IOSWritingPracticeView.swift in Sources */,
 				A10000110000000000000001 /* IOSReadingPracticeView.swift in Sources */,
+				A11000010000000000000001 /* BritishVowelGuide.swift in Sources */,
+				A11000020000000000000001 /* BurgFormants.swift in Sources */,
+				A11000030000000000000001 /* CoachSession.swift in Sources */,
+				A11000040000000000000001 /* IOSVocalCoachView.swift in Sources */,
+				A11000050000000000000001 /* MobilePrompt.swift in Sources */,
+				A11000060000000000000001 /* PracticeAudio.swift in Sources */,
+				A11000070000000000000001 /* PracticeReview.swift in Sources */,
+				A11000080000000000000001 /* PracticeSentence.swift in Sources */,
+				A11000090000000000000001 /* VoiceContour.swift in Sources */,
+				A110000A0000000000000001 /* VowelAnalysis.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -181,7 +241,7 @@
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
 				ENABLE_TESTABILITY = YES;
 				GCC_NO_COMMON_BLOCKS = YES;
-				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				IPHONEOS_DEPLOYMENT_TARGET = 27.0;
 				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
 				ONLY_ACTIVE_ARCH = YES;
 				SDKROOT = iphoneos;
@@ -201,7 +261,7 @@
 				ENABLE_NS_ASSERTIONS = NO;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
 				GCC_NO_COMMON_BLOCKS = YES;
-				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				IPHONEOS_DEPLOYMENT_TARGET = 27.0;
 				ONLY_ACTIVE_ARCH = NO;
 				SDKROOT = iphoneos;
 				SWIFT_COMPILATION_MODE = wholemodule;
@@ -219,7 +279,7 @@
 				DEVELOPMENT_TEAM = B25LW5K7BX;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = iOS/MarginVoiceiOS/Info.plist;
-				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				IPHONEOS_DEPLOYMENT_TARGET = 27.0;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
@@ -243,7 +303,7 @@
 				DEVELOPMENT_TEAM = B25LW5K7BX;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = iOS/MarginVoiceiOS/Info.plist;
-				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				IPHONEOS_DEPLOYMENT_TARGET = 27.0;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
@@ -286,6 +346,10 @@
 			isa = XCLocalSwiftPackageReference;
 			relativePath = .;
 		};
+		A90000020000000000000001 /* XCLocalSwiftPackageReference "../ModelServing" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = ../ModelServing;
+		};
 /* End XCLocalSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
@@ -298,6 +362,11 @@
 			isa = XCSwiftPackageProductDependency;
 			package = A90000010000000000000001 /* XCLocalSwiftPackageReference "." */;
 			productName = MarginVoiceUI;
+		};
+		A60000030000000000000001 /* ModelServingClient */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = A90000020000000000000001 /* XCLocalSwiftPackageReference "../ModelServing" */;
+			productName = ModelServingClient;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

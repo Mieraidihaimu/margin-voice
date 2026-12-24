@@ -69,7 +69,7 @@ public final class WritingPracticeState: NSObject, ObservableObject, AVAudioPlay
 
     public let writingStore: WritingStore
     private let audioRecorder: AudioRecorder
-    private let transcriber: WhisperTranscriber
+    private let transcriber: any VoiceTranscribing
     private let modelNameProvider: () -> String
 
     @Published public var overview: WritingPracticeOverview
@@ -81,8 +81,8 @@ public final class WritingPracticeState: NSObject, ObservableObject, AVAudioPlay
     @Published public var isRecording: Bool = false
     @Published public var isTranscribing: Bool = false
     @Published public var recordingElapsed: TimeInterval = 0
-    @Published public var currentAudioLevel: Float = 0.08
-    @Published public var waveformLevels: [Float] = Array(repeating: 0.08, count: 22)
+    @Published public var currentAudioLevel: Float = 0
+    @Published public var waveformLevels: [Float] = Array(repeating: 0, count: 22)
     @Published public var playingAttemptId: String?
     @Published public var keepPracticeAudio: Bool {
         didSet {
@@ -101,7 +101,7 @@ public final class WritingPracticeState: NSObject, ObservableObject, AVAudioPlay
     public init(
         databaseManager: DatabaseManager,
         audioRecorder: AudioRecorder = AudioRecorder(),
-        transcriber: WhisperTranscriber,
+        transcriber: any VoiceTranscribing,
         modelNameProvider: @escaping () -> String = { WhisperTranscriber.defaultModelName }
     ) {
         self.writingStore = WritingStore(databaseManager: databaseManager)
@@ -272,7 +272,7 @@ public final class WritingPracticeState: NSObject, ObservableObject, AVAudioPlay
                         self.currentAudioLevel = level
                         var next = self.waveformLevels
                         if !next.isEmpty { next.removeFirst() }
-                        next.append(max(0.08, level))
+                        next.append(level)
                         self.waveformLevels = next
                     }
                 }
@@ -304,8 +304,8 @@ public final class WritingPracticeState: NSObject, ObservableObject, AVAudioPlay
         recordingTimer?.invalidate()
         recordingTimer = nil
         isRecording = false
-        currentAudioLevel = 0.08
-        waveformLevels = Array(repeating: 0.08, count: 22)
+        currentAudioLevel = 0
+        waveformLevels = Array(repeating: 0, count: 22)
 
         do {
             let clipsDir = keepPracticeAudio ? (try? DatabaseManager.practiceAudioDirectoryURL()) : nil
@@ -343,7 +343,9 @@ public final class WritingPracticeState: NSObject, ObservableObject, AVAudioPlay
                     if let url = recorded.audioFileURL {
                         try? FileManager.default.removeItem(at: url)
                     }
-                    self.errorMessage = error.localizedDescription
+                    if !(error is CancellationError) {
+                        self.errorMessage = error.localizedDescription
+                    }
                 }
                 self.isTranscribing = false
             }
@@ -507,8 +509,8 @@ public final class WritingPracticeState: NSObject, ObservableObject, AVAudioPlay
         recordingTimer?.invalidate()
         recordingTimer = nil
         isRecording = false
-        currentAudioLevel = 0.08
-        waveformLevels = Array(repeating: 0.08, count: 22)
+        currentAudioLevel = 0
+        waveformLevels = Array(repeating: 0, count: 22)
         if let recorded = try? audioRecorder.stopRecording(saveClip: false),
            let url = recorded.audioFileURL {
             try? FileManager.default.removeItem(at: url)

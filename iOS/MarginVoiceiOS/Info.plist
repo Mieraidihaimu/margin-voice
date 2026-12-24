@@ -23,7 +23,7 @@
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>MarginVoice records your spoken marginalia locally and transcribes it on-device with WhisperKit.</string>
+	<string>MarginVoice records voice notes and speaking practice for on-device transcription and feedback.</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

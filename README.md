@@ -6,7 +6,7 @@
 
 <p align="center">
   <strong>Local-first macOS &amp; iOS studio for framework-based thinking, articulating, writing, and decompressing.</strong><br/>
-  Text-first workflows with optional on-device voice (<strong>WhisperKit</strong>) · Local persistence via <strong>SQLite (GRDB)</strong> · Native <strong>SwiftUI + Swift Charts</strong>
+  Text-first workflows with optional on-device voice (<strong>WhisperKit on macOS, ModelServing on iOS</strong>) · Local persistence via <strong>SQLite (GRDB)</strong> · Native <strong>SwiftUI + Swift Charts</strong>
 </p>
 
 ---
@@ -34,13 +34,14 @@ Select a guide to preview the steps and pin it for later. Use the play button or
 
 ## Why MarginVoice?
 
-Unstructured notes and open-ended blank pages make it hard to untangle stress, sharpen an argument, or build lasting mental clarity. **MarginVoice** organizes your daily practice around four connected spaces—**Decompress**, **Articulate**, **Read**, and **Journal**—letting you learn and apply evidence-based cognitive and communication frameworks in writing or out loud, 100% private on-device.
+Unstructured notes and open-ended blank pages make it hard to untangle stress, sharpen an argument, or build lasting mental clarity. **MarginVoice** organizes your daily practice around **Decompress**, **Articulate**, **Read**, and **Journal**, letting you learn and apply evidence-based cognitive and communication frameworks in writing or out loud, 100% private on-device. On iOS, **Vocal Coach** adds Modern British RP practice.
 
 ## Core Loop
 
 - **Decompress** *(24 Frameworks)* — Guided reflections for specific emotions, worry, stress, emotional discovery, structured thinking, idea exploration, and daily clarity with optional before-and-after check-ins.
 - **Articulate** *(16 communication and writing frameworks)* — Study a worked example, write or speak a response, then review it with a short checklist. Leitner spaced repetition schedules the next review.
 - **Read** — Paced reading drills (`Guided Pacer`, `1-Word ORP`, `Phrase RSVP`, `Skim & Scan`) with semantic phrase chunking and comprehension checks.
+- **Vocal Coach (iOS)** — Practise Modern British RP with Emma, compare pitch and emphasis, replay two takes, and drill individual words.
 - **Journal** — One unified chronological log and insights view across **Decompress** reflections, **Articulate** drills, and **Read** sessions.
 
 ## Articulate Writing Practice
@@ -93,7 +94,7 @@ Find **Specific Emotions** near the top of Decompress or in the Topics menu. Sea
 
 - **Text-First & Voice-Optional Capture:**
   - Draft structured responses inline in **Decompress** sessions and **Articulate** drills, with Markdown export (`YAML` frontmatter, takeaways, and role-tagged frameworks).
-  - Optionally dictate via on-device **WhisperKit** (`tiny.en`, `base.en`, `small.en`) using `Option–Space` / `Control–Shift–Space` on macOS or hold-to-speak on iOS, with inline transcript editing and optional `.wav` clips.
+  - Dictate on-device with **WhisperKit** (`tiny.en`, `base.en`, `small.en`) using `Option–Space` / `Control–Shift–Space` on macOS, or with **Whisper Base via ModelServing** on iOS. Both support inline transcript editing and optional `.wav` clips.
 - **Timeline & Mastery Visualizations:**
   - **Intra-Session Spine:** Completed steps collapse cleanly while active steps show exploration prompts, cues, and notes.
   - **Unified Journal & Insights:** Browse **Decompress**, **Articulate**, and **Read** entries in one feed. Track before-and-after intensity, emotional clarity, and idea clarity alongside rubric trends and effective WPM (`eWPM`).
@@ -107,7 +108,7 @@ Find **Specific Emotions** near the top of Decompress or in the Topics menu. Sea
 
 ```text
 margin-voice/
-├── Package.swift                        # Cross-platform SwiftPM package (macOS 14+ / iOS 17+)
+├── Package.swift                        # Cross-platform SwiftPM package (macOS 14+ / iOS 27+)
 ├── MarginVoice.xcodeproj                # Xcode project for MarginVoiceiOS (iPhone & iPad)
 ├── Sources/
 │   ├── MarginVoiceCore/
@@ -136,7 +137,12 @@ swift run MarginVoice
 ```
 
 ### iOS App (iPhone & iPad)
-Open `MarginVoice.xcodeproj` in Xcode, select the **MarginVoiceiOS** scheme, choose an iOS Simulator or your device, and press Run (`Cmd+R`), or build via CLI:
+Keep the ModelServing checkout with `transcribeDetailed` and `speechDetailed` beside `margin-voice` as `../ModelServing`. Open `MarginVoice.xcodeproj` in Xcode 27 with the Metal toolchain installed, select the **MarginVoiceiOS** scheme, and run on an iOS 27+ device or simulator. To build from the command line, run
+
 ```bash
 xcodebuild -project MarginVoice.xcodeproj -scheme MarginVoiceiOS -destination 'generic/platform=iOS Simulator' build
 ```
+
+Tap **Download Whisper Base** in Settings or from a voice workflow to install about 149 MB of model files. Once installed, Decompress dictation, Articulate voice drills, and Read oral recall all transcribe on-device and work offline.
+
+On an iPhone or iPad, open **Vocal Coach** and download Kokoro to hear Emma read your prompt. The ModelServing SDK provides word timing from Kokoro for Emma’s audio and from Whisper Base for your recordings. Vocal Coach uses those timestamps for pitch traces and word playback, with an approximate timing fallback when transcription is unavailable. Takes stay in memory. Vowel feedback is available for supported isolated words. Kokoro playback requires a physical device.

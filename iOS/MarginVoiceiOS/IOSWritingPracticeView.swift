@@ -6,7 +6,6 @@ import UIKit
 
 struct IOSWritingPracticeView: View {
     @ObservedObject var practiceState: WritingPracticeState
-    let whisperState: WhisperPipelineState
 
     @State private var isProgressPresented: Bool = false
     @State private var inspectedAttempt: WritingAttempt?
@@ -60,7 +59,7 @@ struct IOSWritingPracticeView: View {
         .alert(
             "Articulate",
             isPresented: Binding(
-                get: { practiceState.errorMessage != nil },
+                get: { practiceState.activeBite == nil && practiceState.errorMessage != nil },
                 set: { if !$0 { practiceState.errorMessage = nil } }
             )
         ) {
@@ -353,7 +352,7 @@ private struct IOSWritingProgressSheet: View {
 
 struct IOSWritingBiteFlowView: View {
     @ObservedObject var practiceState: WritingPracticeState
-    let whisperState: WhisperPipelineState
+    @ObservedObject var voiceModels: IOSVoiceModels
 
     @State private var textDrillStartedAt: Date?
 
@@ -399,6 +398,17 @@ struct IOSWritingBiteFlowView: View {
                     }
                 }
             }
+        }
+        .alert(
+            "Articulate",
+            isPresented: Binding(
+                get: { practiceState.activeBite != nil && practiceState.errorMessage != nil },
+                set: { if !$0 { practiceState.errorMessage = nil } }
+            )
+        ) {
+            Button("OK", role: .cancel) { practiceState.errorMessage = nil }
+        } message: {
+            Text(practiceState.errorMessage ?? "")
         }
     }
 
@@ -581,6 +591,9 @@ struct IOSWritingBiteFlowView: View {
                 let progress = min(1.0, practiceState.recordingElapsed / Double(target))
 
                 VStack(spacing: 18) {
+                    if !voiceModels.hasTranscriptionModel || voiceModels.isDownloading {
+                        IOSVoiceModelSetup(voiceModels: voiceModels)
+                    }
                     ZStack {
                         Circle()
                             .stroke(Color.secondary.opacity(0.2), lineWidth: 10)
@@ -602,14 +615,11 @@ struct IOSWritingBiteFlowView: View {
                     }
                     .frame(width: 144, height: 144)
 
-                    HStack(spacing: 4) {
-                        ForEach(Array(practiceState.waveformLevels.enumerated()), id: \.offset) { _, level in
-                            Capsule()
-                                .fill(practiceState.isRecording ? Color.red : accent.opacity(0.4))
-                                .frame(width: 5, height: max(6, CGFloat(level) * 40))
-                        }
-                    }
-                    .frame(height: 44)
+                    RecordingWaveform(levels: practiceState.waveformLevels)
+                        .foregroundStyle(practiceState.isRecording ? Color.red : accent.opacity(0.4))
+                        .frame(maxWidth: 194)
+                        .frame(height: 44)
+                        .accessibilityHidden(!practiceState.isRecording)
 
                     if practiceState.isTranscribing {
                         HStack(spacing: 8) {
@@ -633,11 +643,8 @@ struct IOSWritingBiteFlowView: View {
                         }
                         .buttonStyle(.borderedProminent)
                         .tint(practiceState.isRecording ? .red : accent)
+                        .disabled(!practiceState.isRecording && !voiceModels.canStartRecording)
                     }
-
-                    Text(whisperState.statusText)
-                        .font(.caption2)
-                        .foregroundStyle(.secondary)
                 }
                 .padding(.top, 8)
             } else {

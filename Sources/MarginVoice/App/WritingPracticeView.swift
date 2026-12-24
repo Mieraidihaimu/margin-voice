@@ -779,16 +779,10 @@ struct WritingPracticeView: View {
             }
             .frame(width: 150, height: 150)
 
-            // Live Waveform Strip
-            HStack(spacing: 4) {
-                ForEach(Array(practiceState.waveformLevels.enumerated()), id: \.offset) { _, level in
-                    Capsule()
-                        .fill(practiceState.isRecording ? Color.red : accent.opacity(0.4))
-                        .frame(width: 5, height: max(6, CGFloat(level) * 44))
-                        .animation(.easeOut(duration: 0.08), value: level)
-                }
-            }
-            .frame(height: 48)
+            RecordingWaveform(levels: practiceState.waveformLevels)
+                .foregroundStyle(practiceState.isRecording ? Color.red : accent.opacity(0.4))
+                .frame(width: 194, height: 48)
+                .accessibilityHidden(!practiceState.isRecording)
 
             if practiceState.isTranscribing {
                 HStack(spacing: 8) {

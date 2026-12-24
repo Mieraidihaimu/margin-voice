@@ -77,7 +77,12 @@ public final class AudioRecorder: @unchecked Sendable {
         levelHandler = onLevelUpdate
         lock.unlock()
 
-        try configureAudioSessionForRecording()
+        do {
+            try configureAudioSessionForRecording()
+        } catch {
+            resetState()
+            throw error
+        }
 
         let inputNode = engine.inputNode
         let inputFormat = inputNode.outputFormat(forBus: 0)
@@ -198,13 +203,6 @@ public final class AudioRecorder: @unchecked Sendable {
         let count = Int(convertedBuffer.frameLength)
         let chunk = Array(UnsafeBufferPointer(start: channelData, count: count))
 
-        var sumSquares: Float = 0
-        for sample in chunk {
-            sumSquares += sample * sample
-        }
-        let rms = sqrt(sumSquares / Float(max(1, count)))
-        let normalizedLevel = min(1.0, max(0.0, rms * 6.0))
-
         var handler: (@Sendable (Float) -> Void)?
         lock.lock()
         if isRecordingFlag {
@@ -213,7 +211,20 @@ public final class AudioRecorder: @unchecked Sendable {
         }
         lock.unlock()
 
-        handler?(normalizedLevel)
+        handler?(Self.meterLevel(for: chunk))
+    }
+
+    static func meterLevel(for samples: [Float]) -> Float {
+        guard !samples.isEmpty else { return 0 }
+        var sumSquares: Float = 0
+        for sample in samples {
+            sumSquares += sample * sample
+        }
+        guard sumSquares.isFinite, sumSquares > 0 else { return 0 }
+
+        // Map -65...-5 dBFS to the display range so quiet speech still moves the bars.
+        let decibels = 10 * log10(sumSquares / Float(samples.count))
+        return min(1, max(0, (decibels + 65) / 60))
     }
 
     private func resetStateIfNeeded() {

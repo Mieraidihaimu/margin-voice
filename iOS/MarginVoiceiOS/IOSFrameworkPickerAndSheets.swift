@@ -279,28 +279,29 @@ struct IOSCompletionCheckInSheet: View {
 struct IOSSettingsSheet: View {
     @Environment(\.dismiss) private var dismiss
     @ObservedObject var appState: IOSAppState
-
-    private let availableModels = [
-        "openai_whisper-tiny.en",
-        "openai_whisper-base.en",
-        "openai_whisper-small.en"
-    ]
+    @ObservedObject var voiceModels: IOSVoiceModels
 
     var body: some View {
         NavigationStack {
             Form {
-                Section("On-Device WhisperKit") {
-                    Picker("Model", selection: $appState.selectedModelName) {
-                        ForEach(availableModels, id: \.self) { model in
-                            Text(model).tag(model)
+                Section("On-Device Transcription") {
+                    if voiceModels.hasTranscriptionModel, !voiceModels.isDownloading {
+                        LabeledContent("Whisper Base", value: "Installed")
+                        Button("Verify or Repair Model") {
+                            voiceModels.downloadTranscriptionModel()
                         }
+                        .disabled(!voiceModels.canStartRecording)
                     }
+                    IOSVoiceModelSetup(voiceModels: voiceModels)
+                }
 
-                    LabeledContent("Status", value: appState.whisperState.statusText)
-
-                    Button("Preload Model Now") {
-                        appState.preloadWhisperModel()
+                Section("Vocal Coach Reference Voice") {
+                    if voiceModels.hasSpeechModel, !voiceModels.isDownloading(.speech) {
+                        LabeledContent("Kokoro", value: "Installed")
+                        Button("Verify or Repair Model") { voiceModels.download(.speech) }
+                            .disabled(!voiceModels.canSynthesize)
                     }
+                    IOSVoiceModelSetup(voiceModels: voiceModels, model: .speech)
                 }
 
                 Section("Audio") {

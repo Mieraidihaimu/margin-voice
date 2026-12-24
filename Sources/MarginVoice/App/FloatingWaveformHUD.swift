@@ -1,3 +1,4 @@
+import MarginVoiceUI
 import AppKit
 import SwiftUI
 
@@ -93,7 +94,9 @@ struct FloatingWaveformPillView: View {
             Spacer(minLength: 4)
 
             if appState.isRecording {
-                waveformBars
+                RecordingWaveform(levels: appState.waveformLevels)
+                    .foregroundStyle(.red.opacity(0.85))
+                    .frame(width: 130, height: 28)
             }
         }
         .padding(.horizontal, 16)
@@ -126,18 +129,6 @@ struct FloatingWaveformPillView: View {
                     .frame(width: 10, height: 10)
             }
         }
-    }
-
-    private var waveformBars: some View {
-        HStack(spacing: 2.5) {
-            ForEach(Array(appState.waveformLevels.enumerated()), id: \.offset) { _, level in
-                RoundedRectangle(cornerRadius: 1.5)
-                    .fill(Color.red.opacity(0.85))
-                    .frame(width: 3, height: max(4, CGFloat(level) * 28))
-                    .animation(.easeOut(duration: 0.08), value: level)
-            }
-        }
-        .frame(height: 28)
     }
 
     private func formattedDuration(_ interval: TimeInterval) -> String {

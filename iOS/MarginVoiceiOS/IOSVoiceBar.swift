@@ -3,7 +3,8 @@ import SwiftUI
 
 struct IOSVoiceBar: View {
     @ObservedObject var appState: IOSAppState
-    @State private var isHoldingGesture = false
+    @ObservedObject var voiceModels: IOSVoiceModels
+    @GestureState private var microphonePressed = false
 
     var body: some View {
         VStack(spacing: 8) {
@@ -27,120 +28,34 @@ struct IOSVoiceBar: View {
                     }
                     .frame(height: 48)
                     .padding(.horizontal, 12)
-                } else if appState.isRecording {
-                    HStack(spacing: 12) {
-                        Circle()
-                            .fill(Color.red)
-                            .frame(width: 8, height: 8)
-                        Text(formattedDuration(appState.recordingDuration))
-                            .font(.subheadline.weight(.medium).monospacedDigit())
-                        waveformBars
-                        Spacer(minLength: 4)
-                        Button {
-                            appState.toggleRecording()
-                        } label: {
-                            Image(systemName: "stop.fill")
-                                .font(.system(size: 16, weight: .semibold))
-                                .foregroundStyle(.white)
-                                .frame(width: 44, height: 44)
-                                .background(Color.red, in: Circle())
-                        }
-                    }
-                    .frame(height: 48)
                 } else {
-                    Button {
-                        appState.previousStep()
-                    } label: {
-                        Image(systemName: "chevron.left")
-                            .font(.system(size: 15, weight: .semibold))
-                            .frame(width: 38, height: 38)
-                            .background(MVTheme.subtleSurface, in: Circle())
-                            .frame(minWidth: 44, minHeight: 44)
-                            .contentShape(Circle())
+                    if appState.isRecording {
+                        recordingMeter
+                    } else {
+                        previousStepButton
+                        writeButton
                     }
-                    .accessibilityLabel("Previous step")
-                    .disabled((appState.activeDetail?.session.currentStepIndex ?? 0) == 0)
 
-                    // Primary Write note pill
-                    Button {
-                        appState.startComposingTextNote()
-                    } label: {
-                        ViewThatFits(in: .horizontal) {
-                            Label("Write", systemImage: "square.and.pencil").fixedSize()
-                            Image(systemName: "square.and.pencil")
+                    if voiceModels.hasTranscriptionModel || appState.isRecording {
+                        microphoneButton
+                        if !appState.isRecording {
+                            handsFreeButton
                         }
-                            .font(.subheadline.weight(.semibold))
-                            .foregroundStyle(.white)
-                            .lineLimit(1)
-                            .padding(.horizontal, 12)
-                            .frame(minWidth: 44, minHeight: 44)
-                            .background(Studio.evergreen, in: Capsule())
+                    } else {
+                        Button {
+                            appState.isSettingsPresented = true
+                        } label: {
+                            Image(systemName: "mic.badge.plus")
+                                .font(.system(size: 16, weight: .medium))
+                                .frame(width: 44, height: 44)
+                                .background(MVTheme.subtleSurface, in: Circle())
+                        }
+                        .accessibilityLabel("Set up voice transcription")
                     }
-                    .disabled(appState.activeDetail == nil)
-                    .accessibilityLabel("Write note")
 
-                    // Optional Hold-to-Speak mic button
-                    ZStack {
-                        Circle()
-                            .fill(MVTheme.subtleSurface)
-                            .frame(width: 44, height: 44)
-                            .scaleEffect(isHoldingGesture ? 1.1 : 1.0)
-                            .animation(.spring(response: 0.2), value: isHoldingGesture)
-
-                        Image(systemName: "mic.fill")
-                            .font(.system(size: 16, weight: .medium))
-                            .foregroundStyle(isHoldingGesture ? MVTheme.accent : .primary)
+                    if !appState.isRecording {
+                        nextStepButton
                     }
-                    .contentShape(Circle())
-                    .gesture(
-                        DragGesture(minimumDistance: 0)
-                            .onChanged { _ in
-                                guard !isHoldingGesture, !appState.isTranscribing else { return }
-                                isHoldingGesture = true
-                                if !appState.isRecording {
-                                    appState.beginPushToTalk()
-                                }
-                            }
-                            .onEnded { _ in
-                                guard isHoldingGesture else { return }
-                                isHoldingGesture = false
-                                if appState.isRecording {
-                                    appState.endPushToTalk()
-                                }
-                            }
-                    )
-                    .disabled(appState.activeDetail == nil)
-                    .accessibilityElement()
-                    .accessibilityLabel("Hold to speak")
-                    .accessibilityAddTraits(.isButton)
-                    .accessibilityAction { appState.toggleRecording() }
-
-                    // Tap-to-toggle hands-free button
-                    Button {
-                        appState.toggleRecording()
-                    } label: {
-                        Image(systemName: "waveform")
-                            .font(.system(size: 15, weight: .medium))
-                            .frame(width: 38, height: 38)
-                            .background(MVTheme.subtleSurface, in: Circle())
-                            .frame(minWidth: 44, minHeight: 44)
-                            .contentShape(Circle())
-                    }
-                    .disabled(appState.activeDetail == nil)
-                    .accessibilityLabel("Hands-free recording")
-
-                    Button {
-                        appState.nextStep()
-                    } label: {
-                        Image(systemName: isLastStep ? "checkmark" : "chevron.right")
-                            .font(.system(size: 15, weight: .semibold))
-                            .frame(width: 38, height: 38)
-                            .background(MVTheme.subtleSurface, in: Circle())
-                            .frame(minWidth: 44, minHeight: 44)
-                            .contentShape(Circle())
-                    }
-                    .disabled(appState.activeDetail == nil)
-                    .accessibilityLabel(isLastStep ? "Finish session" : "Next step")
                 }
             }
             .padding(.horizontal, 9)
@@ -157,27 +72,111 @@ struct IOSVoiceBar: View {
             .padding(.horizontal, 10)
             .padding(.bottom, 8)
         }
-    }
-
-    private var isLastStep: Bool {
-        guard let detail = appState.activeDetail else { return false }
-        return detail.session.currentStepIndex >= detail.framework.steps.count - 1
-    }
-
-    private var waveformBars: some View {
-        HStack(spacing: 2.5) {
-            ForEach(Array(appState.waveformLevels.enumerated()), id: \.offset) { _, level in
-                RoundedRectangle(cornerRadius: 1.5)
-                    .fill(Color.red)
-                    .frame(width: 3, height: max(4, CGFloat(level) * 18))
-                    .animation(.easeOut(duration: 0.08), value: level)
+        .onChange(of: microphonePressed) { _, pressed in
+            if pressed, !appState.isRecording {
+                appState.beginPushToTalk()
+            } else {
+                appState.endPushToTalk()
             }
         }
-        .frame(height: 18)
     }
 
-    private func formattedDuration(_ interval: TimeInterval) -> String {
-        let total = Int(interval.rounded(.down))
-        return String(format: "%d:%02d", total / 60, total % 60)
+    private var microphoneButton: some View {
+        Image(systemName: appState.isRecording ? "stop.fill" : "mic.fill")
+            .font(.system(size: 16, weight: .semibold))
+            .foregroundStyle(appState.isRecording ? Color.white : Color.primary)
+            .frame(width: 44, height: 44)
+            .background(appState.isRecording ? Color.red : MVTheme.subtleSurface, in: Circle())
+            .scaleEffect(microphonePressed ? 1.1 : 1)
+            .animation(.spring(response: 0.2), value: microphonePressed)
+            .contentShape(Circle())
+            .gesture(
+                DragGesture(minimumDistance: 0).updating($microphonePressed) { _, pressed, _ in
+                    pressed = true
+                }
+            )
+            .disabled(!appState.isRecording && (appState.activeDetail == nil || !voiceModels.canStartRecording))
+            .accessibilityElement()
+            .accessibilityLabel(appState.isRecording ? "Stop recording" : "Hold to speak")
+            .accessibilityAddTraits(.isButton)
+            .accessibilityAction { appState.toggleRecording() }
+    }
+
+    private var handsFreeButton: some View {
+        Button {
+            appState.toggleRecording()
+        } label: {
+            roundIcon("waveform")
+        }
+        .disabled(appState.activeDetail == nil || !voiceModels.canStartRecording)
+        .accessibilityLabel("Hands-free recording")
+    }
+
+    private var previousStepButton: some View {
+        Button {
+            appState.previousStep()
+        } label: {
+            roundIcon("chevron.left")
+        }
+        .disabled((appState.activeDetail?.session.currentStepIndex ?? 0) == 0)
+        .accessibilityLabel("Previous step")
+    }
+
+    private var nextStepButton: some View {
+        let detail = appState.activeDetail
+        let isLast = detail.map { $0.session.currentStepIndex >= $0.framework.steps.count - 1 } ?? false
+        return Button {
+            appState.nextStep()
+        } label: {
+            roundIcon(isLast ? "checkmark" : "chevron.right")
+        }
+        .disabled(detail == nil)
+        .accessibilityLabel(isLast ? "Finish session" : "Next step")
+    }
+
+    private func roundIcon(_ symbol: String) -> some View {
+        Image(systemName: symbol)
+            .font(.system(size: 15, weight: .semibold))
+            .frame(width: 38, height: 38)
+            .background(MVTheme.subtleSurface, in: Circle())
+            .frame(minWidth: 44, minHeight: 44)
+            .contentShape(Circle())
+    }
+
+    private var writeButton: some View {
+        Button {
+            appState.startComposingTextNote()
+        } label: {
+            ViewThatFits(in: .horizontal) {
+                Label("Write", systemImage: "square.and.pencil").fixedSize()
+                Image(systemName: "square.and.pencil")
+            }
+            .font(.subheadline.weight(.semibold))
+            .foregroundStyle(.white)
+            .lineLimit(1)
+            .padding(.horizontal, 12)
+            .frame(minWidth: 44, minHeight: 44)
+            .background(Studio.evergreen, in: Capsule())
+        }
+        .disabled(appState.activeDetail == nil)
+        .accessibilityLabel("Write note")
+    }
+
+    private var recordingMeter: some View {
+        let seconds = Int(appState.recordingDuration.rounded(.down))
+        return HStack(spacing: 12) {
+            Circle()
+                .fill(Color.red)
+                .frame(width: 8, height: 8)
+                .accessibilityHidden(true)
+            Text(String(format: "%d:%02d", seconds / 60, seconds % 60))
+                .font(.subheadline.weight(.medium).monospacedDigit())
+
+            RecordingWaveform(levels: appState.waveformLevels)
+                .foregroundStyle(.red)
+                .frame(height: 24)
+        }
+        .frame(maxWidth: .infinity)
+        .frame(height: 48)
     }
 }

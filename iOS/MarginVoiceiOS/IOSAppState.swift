@@ -8,6 +8,7 @@ enum IOSTab: Hashable {
     case frameworks
     case writing
     case reading
+    case vocalCoach
     case history
 }
 
@@ -15,23 +16,20 @@ enum IOSTab: Hashable {
 final class IOSAppState: NSObject, ObservableObject, AVAudioPlayerDelegate {
     let databaseManager: DatabaseManager
     let sessionStore: SessionStore
+    let voiceModels = IOSVoiceModels()
     private let audioRecorder = AudioRecorder()
-    private let transcriber = WhisperTranscriber()
+    lazy var vocalCoachState = CoachSession(voiceModels: voiceModels, audioRecorder: audioRecorder)
     lazy var writingState: WritingPracticeState = WritingPracticeState(
         databaseManager: databaseManager,
         audioRecorder: audioRecorder,
-        transcriber: transcriber,
-        modelNameProvider: { [weak self] in
-            self?.selectedModelName ?? "openai_whisper-tiny.en"
-        }
+        transcriber: voiceModels,
+        modelNameProvider: { IOSVoiceModels.transcriptionModelID }
     )
     lazy var readingState: ReadingPracticeState = ReadingPracticeState(
         databaseManager: databaseManager,
         audioRecorder: audioRecorder,
-        transcriber: transcriber,
-        modelNameProvider: { [weak self] in
-            self?.selectedModelName ?? "openai_whisper-tiny.en"
-        }
+        transcriber: voiceModels,
+        modelNameProvider: { IOSVoiceModels.transcriptionModelID }
     )
 
     @Published var selectedTab: IOSTab = .frameworks
@@ -66,12 +64,11 @@ final class IOSAppState: NSObject, ObservableObject, AVAudioPlayerDelegate {
 
     @Published var isRecording: Bool = false
     @Published var isTranscribing: Bool = false
-    @Published var currentAudioLevel: Float = 0.1
-    @Published var waveformLevels: [Float] = Array(repeating: 0.1, count: 20)
+    @Published private(set) var waveformLevels = Array(repeating: Float.zero, count: 20)
     @Published var recordingDuration: TimeInterval = 0
-    @Published var whisperState: WhisperPipelineState = .idle
-    @Published var selectedModelName: String = "openai_whisper-tiny.en"
     @Published var saveAudioClips: Bool = true
+
+    var currentAudioLevel: Float { waveformLevels.last ?? 0 }
 
     @Published var errorMessage: String?
     @Published var statusToast: String?
@@ -79,6 +76,7 @@ final class IOSAppState: NSObject, ObservableObject, AVAudioPlayerDelegate {
 
     private var recordingTimer: Timer?
     private var recordingStartedAt: Date?
+    private var recordingID: UUID?
     private var recordingSessionId: String?
     private var recordingStep: FrameworkStepTemplate?
     private var recordingPromptQuestion: String?
@@ -169,7 +167,6 @@ final class IOSAppState: NSObject, ObservableObject, AVAudioPlayerDelegate {
         self.sessionStore = SessionStore(databaseManager: databaseManager)
         super.init()
 
-        setupTranscriberCallback()
         if !UserDefaults.standard.bool(forKey: "marginvoice.seededDemoSessions.v1") {
             if (try? sessionStore.seedDemoSessionsIfEmpty()) == true {
                 UserDefaults.standard.set(true, forKey: "marginvoice.seededDemoSessions.v1")
@@ -186,6 +183,7 @@ final class IOSAppState: NSObject, ObservableObject, AVAudioPlayerDelegate {
             case "frameworks", "reflect", "decompress": selectedTab = .frameworks
             case "writing", "practice", "speak", "articulate": selectedTab = .writing
             case "reading", "read": selectedTab = .reading
+            case "coach", "vocal-coach": selectedTab = .vocalCoach
             case "session":
                 selectedTab = .frameworks
                 if let latest = timelineSummaries.first {
@@ -193,17 +191,6 @@ final class IOSAppState: NSObject, ObservableObject, AVAudioPlayerDelegate {
                 }
             case "history", "journal": selectedTab = .history
             default: break
-            }
-        }
-    }
-
-    private func setupTranscriberCallback() {
-        Task { [weak self] in
-            guard let self else { return }
-            await self.transcriber.setStateHandler { [weak self] state in
-                Task { @MainActor [weak self] in
-                    self?.whisperState = state
-                }
             }
         }
     }
@@ -258,13 +245,12 @@ final class IOSAppState: NSObject, ObservableObject, AVAudioPlayerDelegate {
             expandedPromptStepIds = []
             activeDetail = detail
             let requestedTab = tab ?? selectedTab
-            let targetTab: IOSTab = (requestedTab == .writing || requestedTab == .reading) ? .frameworks : requestedTab
-            selectedTab = targetTab
-            switch targetTab {
-            case .frameworks:
-                frameworksNavPath = [id]
-            case .history, .writing, .reading:
+            if requestedTab == .history {
+                selectedTab = .history
                 historyNavPath = [id]
+            } else {
+                selectedTab = .frameworks
+                frameworksNavPath = [id]
             }
         } catch {
             errorMessage = error.localizedDescription
@@ -468,7 +454,7 @@ final class IOSAppState: NSObject, ObservableObject, AVAudioPlayerDelegate {
     // MARK: - Voice Capture
 
     func toggleRecording() {
-        if isRecording {
+        if recordingID != nil {
             endPushToTalk()
         } else {
             beginPushToTalk()
@@ -476,7 +462,7 @@ final class IOSAppState: NSObject, ObservableObject, AVAudioPlayerDelegate {
     }
 
     func beginPushToTalk(forStep overrideStep: FrameworkStepTemplate? = nil) {
-        guard !isRecording, !isTranscribing else { return }
+        guard recordingID == nil, !isTranscribing, voiceModels.canStartRecording else { return }
         guard let detail = activeDetail else {
             errorMessage = "Choose a framework first to start speaking."
             return
@@ -491,34 +477,38 @@ final class IOSAppState: NSObject, ObservableObject, AVAudioPlayerDelegate {
         }
 
         let chosenQuestion = selectedQuestionByStepId[targetStep.id]
+        let id = UUID()
+        recordingID = id
 
         Task { [weak self] in
             guard let self else { return }
             let granted = await AudioRecorder.requestMicrophonePermission()
+            guard self.recordingID == id else { return }
             guard granted else {
+                self.recordingID = nil
                 self.errorMessage = AudioRecorderError.permissionDenied.localizedDescription
+                return
+            }
+            guard self.activeDetail?.session.id == detail.session.id, self.voiceModels.canStartRecording else {
+                self.recordingID = nil
                 return
             }
 
             do {
+                self.stopPlayback()
                 self.recordingSessionId = detail.session.id
                 self.recordingStep = targetStep
                 self.recordingPromptQuestion = chosenQuestion
-                self.waveformLevels = Array(repeating: 0.1, count: 20)
-                self.currentAudioLevel = 0.1
+                self.waveformLevels = Array(repeating: 0, count: self.waveformLevels.count)
                 self.recordingDuration = 0
                 self.recordingStartedAt = Date()
 
                 try self.audioRecorder.startRecording { [weak self] level in
                     Task { @MainActor [weak self] in
-                        guard let self, self.isRecording else { return }
-                        let clamped = max(0.1, min(1.0, level))
-                        self.currentAudioLevel = clamped
+                        guard let self, self.recordingID == id, self.isRecording else { return }
                         var updated = self.waveformLevels
-                        if !updated.isEmpty {
-                            updated.removeFirst()
-                        }
-                        updated.append(clamped)
+                        updated.removeFirst()
+                        updated.append(level)
                         self.waveformLevels = updated
                     }
                 }
@@ -527,13 +517,18 @@ final class IOSAppState: NSObject, ObservableObject, AVAudioPlayerDelegate {
                 UIImpactFeedbackGenerator(style: .medium).impactOccurred()
 
                 self.recordingTimer?.invalidate()
-                self.recordingTimer = Timer.scheduledTimer(withTimeInterval: 0.1, repeats: true) { [weak self] _ in
+                let timer = Timer(timeInterval: 0.1, repeats: true) { [weak self] _ in
                     Task { @MainActor [weak self] in
-                        guard let self, let start = self.recordingStartedAt, self.isRecording else { return }
+                        guard let self, self.recordingID == id, let start = self.recordingStartedAt,
+                              self.isRecording else { return }
                         self.recordingDuration = Date().timeIntervalSince(start)
                     }
                 }
+                self.recordingTimer = timer
+                RunLoop.main.add(timer, forMode: .common)
             } catch {
+                self.recordingID = nil
+                self.recordingStartedAt = nil
                 self.recordingSessionId = nil
                 self.recordingStep = nil
                 self.recordingPromptQuestion = nil
@@ -544,11 +539,13 @@ final class IOSAppState: NSObject, ObservableObject, AVAudioPlayerDelegate {
     }
 
     func endPushToTalk() {
+        recordingID = nil
         guard isRecording else { return }
         recordingTimer?.invalidate()
         recordingTimer = nil
+        recordingStartedAt = nil
         isRecording = false
-        currentAudioLevel = 0.1
+        waveformLevels = Array(repeating: 0, count: waveformLevels.count)
         UIImpactFeedbackGenerator(style: .light).impactOccurred()
 
         let sessionId = recordingSessionId ?? activeDetail?.session.id
@@ -563,14 +560,12 @@ final class IOSAppState: NSObject, ObservableObject, AVAudioPlayerDelegate {
             guard let sessionId, let step = targetStep else { return }
 
             isTranscribing = true
-            let modelName = selectedModelName
-
             Task { [weak self] in
                 guard let self else { return }
                 do {
-                    let result = try await self.transcriber.transcribe(
+                    let result = try await self.voiceModels.transcribe(
                         samples: recorded.samples,
-                        modelName: modelName
+                        modelName: IOSVoiceModels.transcriptionModelID
                     )
                     _ = try self.sessionStore.addVoiceTake(
                         sessionId: sessionId,
@@ -585,26 +580,18 @@ final class IOSAppState: NSObject, ObservableObject, AVAudioPlayerDelegate {
                     self.refreshHistory()
                     self.showToast("Saved on Step \(step.stepNumber)")
                 } catch {
-                    self.errorMessage = error.localizedDescription
+                    if let url = recorded.audioFileURL {
+                        try? FileManager.default.removeItem(at: url)
+                    }
+                    if !(error is CancellationError) {
+                        self.errorMessage = error.localizedDescription
+                    }
                 }
                 self.isTranscribing = false
             }
         } catch {
             isTranscribing = false
             errorMessage = "Failed to finish recording: \(error.localizedDescription)"
-        }
-    }
-
-    func preloadWhisperModel() {
-        let model = selectedModelName
-        Task { [weak self] in
-            guard let self else { return }
-            do {
-                try await self.transcriber.prepareModel(modelName: model)
-                self.showToast("WhisperKit ready")
-            } catch {
-                self.errorMessage = "Model load failed: \(error.localizedDescription)"
-            }
         }
     }
 

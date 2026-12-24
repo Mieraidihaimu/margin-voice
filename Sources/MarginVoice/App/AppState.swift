@@ -66,8 +66,8 @@ public final class AppState: NSObject, ObservableObject, AVAudioPlayerDelegate {
     // MARK: - Recording & WhisperKit
     @Published public var isRecording: Bool = false
     @Published public var isTranscribing: Bool = false
-    @Published public var currentAudioLevel: Float = 0.08
-    @Published public var waveformLevels: [Float] = Array(repeating: 0.08, count: 24)
+    @Published public var currentAudioLevel: Float = 0
+    @Published public var waveformLevels: [Float] = Array(repeating: 0, count: 24)
     @Published public var recordingDuration: TimeInterval = 0
     @Published public var whisperState: WhisperPipelineState = .idle
     @Published public var selectedModelName: String = WhisperTranscriber.defaultModelName
@@ -511,21 +511,20 @@ public final class AppState: NSObject, ObservableObject, AVAudioPlayerDelegate {
                 self.recordingSessionId = detail.session.id
                 self.recordingStep = targetStep
                 self.recordingPromptQuestion = chosenQuestion
-                self.waveformLevels = Array(repeating: 0.08, count: 24)
-                self.currentAudioLevel = 0.08
+                self.waveformLevels = Array(repeating: 0, count: 24)
+                self.currentAudioLevel = 0
                 self.recordingDuration = 0
                 self.recordingStartedAt = Date()
 
                 try self.audioRecorder.startRecording { [weak self] level in
                     Task { @MainActor [weak self] in
                         guard let self, self.isRecording else { return }
-                        let clamped = max(0.08, min(1.0, level))
-                        self.currentAudioLevel = clamped
+                        self.currentAudioLevel = level
                         var updated = self.waveformLevels
                         if !updated.isEmpty {
                             updated.removeFirst()
                         }
-                        updated.append(clamped)
+                        updated.append(level)
                         self.waveformLevels = updated
                     }
                 }
@@ -558,7 +557,7 @@ public final class AppState: NSObject, ObservableObject, AVAudioPlayerDelegate {
         recordingTimer = nil
         isRecording = false
         setKeepScreenAwake(false)
-        currentAudioLevel = 0.08
+        currentAudioLevel = 0
 
         let sessionId = recordingSessionId ?? activeDetail?.session.id
         let targetStep = recordingStep ?? currentStep

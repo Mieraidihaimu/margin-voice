@@ -700,13 +700,9 @@ struct ReadingPracticeView: View {
                     .disabled(readingState.isTranscribing)
 
                     if readingState.isRecording {
-                        HStack(spacing: 3) {
-                            ForEach(Array(readingState.waveformLevels.enumerated()), id: \.offset) { _, level in
-                                RoundedRectangle(cornerRadius: 2)
-                                    .fill(Color.teal)
-                                    .frame(width: 3, height: max(4, CGFloat(level) * 26))
-                            }
-                        }
+                        RecordingWaveform(levels: readingState.waveformLevels)
+                            .foregroundStyle(.teal)
+                            .frame(width: 129, height: 26)
                     } else if readingState.isTranscribing {
                         ProgressView()
                             .controlSize(.small)

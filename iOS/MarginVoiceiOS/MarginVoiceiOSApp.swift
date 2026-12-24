@@ -21,6 +21,7 @@ extension View {
 
 @main
 struct MarginVoiceiOSApp: App {
+    @Environment(\.scenePhase) private var scenePhase
     @StateObject private var appState = IOSAppState()
 
     init() {
@@ -46,6 +47,18 @@ struct MarginVoiceiOSApp: App {
                 readingState: appState.readingState
             )
             .tint(MVTheme.accent)
+            .onReceive(NotificationCenter.default.publisher(for: UIApplication.willResignActiveNotification)) { _ in
+                appState.vocalCoachState.interruptAudio()
+                appState.voiceModels.pauseSpeech()
+            }
+            .onReceive(NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)) { _ in
+                appState.voiceModels.resumeSpeech()
+            }
+        }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .background {
+                Task { await appState.voiceModels.suspend() }
+            }
         }
     }
 }
@@ -56,9 +69,11 @@ struct IOSRootView: View {
     @ObservedObject var writingState: WritingPracticeState
     let readingState: ReadingPracticeState
     @State private var isReadingDrillPresented = false
+    @State private var isVocalCoachRecording = false
 
     private var keepScreenAwake: Bool {
-        scenePhase == .active && (appState.selectedTab == .reading || isReadingDrillPresented || appState.isRecording)
+        scenePhase == .active && (appState.selectedTab == .reading || isReadingDrillPresented
+                                  || appState.isRecording || isVocalCoachRecording)
     }
 
     var body: some View {
@@ -81,10 +96,7 @@ struct IOSRootView: View {
             .tag(IOSTab.frameworks)
 
             NavigationStack {
-                IOSWritingPracticeView(
-                    practiceState: writingState,
-                    whisperState: appState.whisperState
-                )
+                IOSWritingPracticeView(practiceState: writingState)
                 .navigationTitle("Articulate")
                 .toolbarTitleDisplayMode(.inlineLarge)
                 .toolbar { settingsToolbarItem }
@@ -104,6 +116,22 @@ struct IOSRootView: View {
                 Label("Read", systemImage: "book")
             }
             .tag(IOSTab.reading)
+
+            NavigationStack {
+                IOSVocalCoachView(
+                    session: appState.vocalCoachState,
+                    voiceModels: appState.voiceModels,
+                    isSelected: appState.selectedTab == .vocalCoach
+                )
+                .toolbar { settingsToolbarItem }
+                .onChange(of: appState.isSettingsPresented) { _, presented in
+                    if presented { appState.vocalCoachState.endPractice() }
+                }
+            }
+            .tabItem {
+                Label("Vocal Coach", systemImage: "waveform")
+            }
+            .tag(IOSTab.vocalCoach)
 
             NavigationStack(path: $appState.historyNavPath) {
                 IOSHistoryTimelineView(appState: appState)
@@ -130,7 +158,7 @@ struct IOSRootView: View {
             }
         }
         .sheet(isPresented: $appState.isSettingsPresented) {
-            IOSSettingsSheet(appState: appState)
+            IOSSettingsSheet(appState: appState, voiceModels: appState.voiceModels)
         }
         .fullScreenCover(
             isPresented: Binding(
@@ -140,7 +168,7 @@ struct IOSRootView: View {
         ) {
             IOSWritingBiteFlowView(
                 practiceState: writingState,
-                whisperState: appState.whisperState
+                voiceModels: appState.voiceModels
             )
         }
         .fullScreenCover(
@@ -153,14 +181,20 @@ struct IOSRootView: View {
         ) {
             IOSReadingDrillFlowView(
                 readingState: readingState,
-                whisperState: appState.whisperState
+                voiceModels: appState.voiceModels
             )
         }
         .onReceive(readingState.$activeSession.map { $0 != nil }.removeDuplicates()) {
             isReadingDrillPresented = $0
         }
+        .onReceive(appState.vocalCoachState.$activity.map { $0 == .recording }.removeDuplicates()) {
+            isVocalCoachRecording = $0
+        }
         .onChange(of: keepScreenAwake, initial: true) { _, awake in
             UIApplication.shared.isIdleTimerDisabled = awake
+        }
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.didReceiveMemoryWarningNotification)) { _ in
+            Task { await appState.voiceModels.unload() }
         }
         .alert(
             "MarginVoice",
@@ -197,7 +231,7 @@ private struct IOSSessionDetailView: View {
         IOSSessionTimelineView(appState: appState)
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 if !appState.isEditingTake {
-                    IOSVoiceBar(appState: appState)
+                    IOSVoiceBar(appState: appState, voiceModels: appState.voiceModels)
                 }
             }
             .background(MVTheme.paperBackground.ignoresSafeArea())

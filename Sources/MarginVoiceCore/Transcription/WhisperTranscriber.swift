@@ -38,7 +38,11 @@ public enum WhisperTranscriberError: Error, LocalizedError {
     }
 }
 
-public actor WhisperTranscriber {
+public protocol VoiceTranscribing: Sendable {
+    func transcribe(samples: [Float], modelName: String) async throws -> (text: String, model: String)
+}
+
+public actor WhisperTranscriber: VoiceTranscribing {
     public static let defaultModelName = "openai_whisper-base.en"
 
     private var whisperKit: WhisperKit?

@@ -76,7 +76,7 @@ public final class ReadingPracticeState: ObservableObject {
     public let readingStore: ReadingStore
     public let pacerEngine = ReadingPacerEngine()
     private let audioRecorder: AudioRecorder
-    private let transcriber: WhisperTranscriber
+    private let transcriber: any VoiceTranscribing
     private let modelNameProvider: () -> String
     private let anchorResolver = AnchorResolver()
     private var chaptersByPassageID: [String: (passage: ReadingPassage, chapters: [PassageChapter])] = [:]
@@ -96,12 +96,12 @@ public final class ReadingPracticeState: ObservableObject {
 
     @Published public var activeSession: ReadingActiveSession?
 
-    // WhisperKit oral recall recording state
+    // Oral recall recording state
     @Published public var isRecording: Bool = false
     @Published public var isTranscribing: Bool = false
     @Published public var recordingElapsed: TimeInterval = 0
-    @Published public var currentAudioLevel: Float = 0.08
-    @Published public var waveformLevels: [Float] = Array(repeating: 0.08, count: 22)
+    @Published public var currentAudioLevel: Float = 0
+    @Published public var waveformLevels: [Float] = Array(repeating: 0, count: 22)
 
     @Published public var errorMessage: String?
     @Published public var statusMessage: String?
@@ -112,7 +112,7 @@ public final class ReadingPracticeState: ObservableObject {
     public init(
         databaseManager: DatabaseManager,
         audioRecorder: AudioRecorder = AudioRecorder(),
-        transcriber: WhisperTranscriber,
+        transcriber: any VoiceTranscribing,
         modelNameProvider: @escaping () -> String = { WhisperTranscriber.defaultModelName }
     ) {
         self.readingStore = ReadingStore(databaseManager: databaseManager)
@@ -360,7 +360,7 @@ public final class ReadingPracticeState: ObservableObject {
                         self.currentAudioLevel = level
                         var next = self.waveformLevels
                         if !next.isEmpty { next.removeFirst() }
-                        next.append(max(0.08, level))
+                        next.append(level)
                         self.waveformLevels = next
                     }
                 }
@@ -391,8 +391,8 @@ public final class ReadingPracticeState: ObservableObject {
         recordingTimer?.invalidate()
         recordingTimer = nil
         isRecording = false
-        currentAudioLevel = 0.08
-        waveformLevels = Array(repeating: 0.08, count: 22)
+        currentAudioLevel = 0
+        waveformLevels = Array(repeating: 0, count: 22)
 
         do {
             let recorded = try audioRecorder.stopRecording(saveClip: false, clipsDirectory: nil)
@@ -419,7 +419,9 @@ public final class ReadingPracticeState: ObservableObject {
                         self.activeSession = session
                     }
                 } catch {
-                    self.errorMessage = error.localizedDescription
+                    if !(error is CancellationError) {
+                        self.errorMessage = error.localizedDescription
+                    }
                 }
                 self.isTranscribing = false
             }
@@ -434,6 +436,8 @@ public final class ReadingPracticeState: ObservableObject {
             recordingTimer?.invalidate()
             recordingTimer = nil
             isRecording = false
+            currentAudioLevel = 0
+            waveformLevels = Array(repeating: 0, count: 22)
             _ = try? audioRecorder.stopRecording(saveClip: false, clipsDirectory: nil)
         }
     }

@@ -567,7 +567,7 @@ private struct IOSReadingProgressSheet: View {
 
 struct IOSReadingDrillFlowView: View {
     @ObservedObject var readingState: ReadingPracticeState
-    let whisperState: WhisperPipelineState
+    @ObservedObject var voiceModels: IOSVoiceModels
 
     @State private var showSourceReview: Bool = false
 
@@ -667,7 +667,7 @@ struct IOSReadingDrillFlowView: View {
                         iosOralRecallSection(session)
                             .padding(.top, 10)
                     } label: {
-                        Label("Optional: Add 30s WhisperKit Oral Recall", systemImage: "mic.badge.plus")
+                        Label("Optional Oral Recall", systemImage: "mic.badge.plus")
                             .font(.subheadline.weight(.semibold))
                     }
                     .padding(14)
@@ -698,7 +698,7 @@ struct IOSReadingDrillFlowView: View {
     private func iosOralRecallSection(_ session: ReadingActiveSession) -> some View {
         VStack(alignment: .leading, spacing: 14) {
             VStack(alignment: .leading, spacing: 8) {
-                Text("WhisperKit Oral Summary")
+                Text("Oral Summary")
                     .font(.headline)
                 Text("Summarize the core thesis and supporting points out loud (up to 45s).")
                     .font(.caption)
@@ -719,19 +719,21 @@ struct IOSReadingDrillFlowView: View {
                 }
                 .buttonStyle(.borderedProminent)
                 .tint(readingState.isRecording ? .red : .teal)
-                .disabled(readingState.isTranscribing)
+                .disabled(readingState.isTranscribing || (!readingState.isRecording && !voiceModels.canStartRecording))
 
-                if readingState.isTranscribing {
+                if readingState.isRecording {
+                    RecordingWaveform(levels: readingState.waveformLevels)
+                        .foregroundStyle(.red)
+                        .frame(height: 28)
+                } else if readingState.isTranscribing {
                     HStack {
                         ProgressView()
                         Text("Transcribing on-device...")
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     }
-                } else {
-                    Text(whisperState.statusText)
-                        .font(.caption2)
-                        .foregroundStyle(.secondary)
+                } else if !voiceModels.hasTranscriptionModel || voiceModels.isDownloading {
+                    IOSVoiceModelSetup(voiceModels: voiceModels)
                 }
 
                 TextEditor(
